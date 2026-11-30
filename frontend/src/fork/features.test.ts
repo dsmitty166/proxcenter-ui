@@ -50,6 +50,14 @@ describe("effectiveHasFeature with the fork hook (server side)", () => {
     expect(forkStatusFields()).toEqual({ fork_features: ["ldap", "rbac"] })
   })
 
+  it("grants cross-cluster migration when switched on", () => {
+    expect(effectiveHasFeature(community, Features.CROSS_CLUSTER_MIGRATION)).toBe(false)
+    process.env[FORK_FEATURES_ENV] = "cross_cluster_migration"
+    expect(effectiveHasFeature(community, Features.CROSS_CLUSTER_MIGRATION)).toBe(true)
+    expect(effectiveHasFeature(community, Features.VMWARE_MIGRATION)).toBe(false)
+    expect(forkStatusFields()).toEqual({ fork_features: ["cross_cluster_migration"] })
+  })
+
   it("cannot be used to switch on an orchestrator feature", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
     process.env[FORK_FEATURES_ENV] = "drs,firewall,reports"
