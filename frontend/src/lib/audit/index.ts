@@ -12,6 +12,7 @@ import { clientIpFromHeaders } from "@/lib/net/clientIp"
 
 import { withAuditOrigin } from "./origin"
 import { markAuditExplicit } from "./scope"
+import { isServiceAccountEmail } from "@/lib/service-accounts"
 
 export type AuditCategory =
   | "auth"           // Connexion, déconnexion, changement de mot de passe
@@ -159,6 +160,14 @@ export type AuditAction =
   // OSD in, out, scrub or deep-scrub from the Ceph cockpit; the details name which one
   | "ceph_osd"
   | "ceph_create"
+  // Ceph provisioning from the cockpit (ui#1450): pools, OSD creation and destruction, package install, initialization
+  | "ceph_pool_create"
+  | "ceph_pool_update"
+  | "ceph_pool_delete"
+  | "ceph_osd_create"
+  | "ceph_osd_destroy"
+  | "ceph_install"
+  | "ceph_init"
   | "execute"
   | "apply"
   | "sync"
@@ -183,6 +192,34 @@ export type AuditAction =
   | "replication.sync"
   | "replication.fix"
   | "drill.run"
+  // Micro-segmentation lifecycle, written by the orchestrator (internal/microseg/audit.go)
+  | "microseg.apply"
+  | "microseg.state"
+  | "microseg.egress_state"
+  | "microseg.emergency_stop"
+  | "microseg.restore"
+  | "microseg.remove"
+  // Micro-segmentation draft writes, written by the Next relay (lib/microseg/proxyRoutes.ts)
+  | "microseg.policy.update"
+  | "microseg.policy.discard"
+  | "microseg.zone.create"
+  | "microseg.zone.update"
+  | "microseg.zone.delete"
+  | "microseg.flow.create"
+  | "microseg.flow.update"
+  | "microseg.flow.delete"
+  | "microseg.exception.create"
+  | "microseg.exception.update"
+  | "microseg.exception.delete"
+  | "microseg.members.set"
+  | "microseg.suggestions.resolve"
+  | "microseg.confirm_writes"
+  | "microseg.check"
+  | "microseg.cluster.associate"
+  | "microseg.cluster.dissociate"
+  | "microseg.cluster_firewall.enable"
+  // Firewalling draft published in one call (app/api/v1/firewall/publish)
+  | "firewall.publish"
 
 export type AuditStatus = "success" | "failure" | "warning"
 
@@ -261,6 +298,24 @@ export async function audit(entry: AuditLogEntry, tx?: Prisma.TransactionClient)
       // rejected: best-effort, leave both user and token attribution null.
     } catch {
       // Pas de session (ex: login)
+    }
+  }
+
+  // A row written for a service account's token, a refusal included, also
+  // names the account (issue #1404): it keeps saying who acted once the
+  // token is deleted.
+  if (apiTokenId && !userId) {
+    try {
+      const token = await prisma.apiToken.findUnique({
+        where: { id: apiTokenId },
+        select: { serviceAccount: { select: { id: true, email: true } } },
+      })
+      if (token?.serviceAccount) {
+        userId = token.serviceAccount.id
+        userEmail = userEmail || token.serviceAccount.email
+      }
+    } catch {
+      // Attribution is best effort: the row is written anyway.
     }
   }
 
@@ -468,6 +523,14 @@ export async function getAuditLogs(options: {
     : []
   const tokensById = new Map(tokens.map(token => [token.id, token]))
 
+  // Rows written by a service account token name the account (issue #1404);
+  // a deleted account keeps its address on the row.
+  const accountIds = [...new Set(rows.filter(row => row.apiTokenId && isServiceAccountEmail(row.userEmail)).map(row => row.userId as string))]
+  const accounts = accountIds.length
+    ? await prisma.user.findMany({ where: { id: { in: accountIds }, serviceAccount: true }, select: { id: true, name: true } })
+    : []
+  const accountNames = new Map(accounts.map(account => [account.id, account.name]))
+
   // Re-map Prisma camelCase + JSONB → legacy SQLite snake_case + JSON-string
   // shape so the public response wire contract is unchanged.
   const data = rows.map(row => ({
@@ -489,6 +552,7 @@ export async function getAuditLogs(options: {
     api_token_id: row.apiTokenId,
     api_token_name: (row.apiTokenId && tokensById.get(row.apiTokenId)?.name) || null,
     api_token_prefix: (row.apiTokenId && tokensById.get(row.apiTokenId)?.tokenPrefix) || null,
+    service_account_name: (row.userId && accountNames.get(row.userId)) || null,
   }))
 
   return { data, meta: { total, limit, offset } }

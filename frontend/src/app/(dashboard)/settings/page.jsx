@@ -48,12 +48,15 @@ import { useRBAC } from '@/contexts/RBACContext'
 import EmptyState from '@/components/EmptyState'
 import { CountryFlag } from '@/components/ui/CountryFlag'
 import { interpretConnectionStatusResponse } from '@/components/settings/connectionStatusResult'
+import DeleteConnectionDialog, { usageConflictOf } from '@/components/settings/DeleteConnectionDialog'
 import { findCountry } from '@/lib/utils/countries'
 
 
 import LicenseTab from '@/components/settings/license/LicenseTab'
 import LlmModelLabel from '@/components/settings/LlmModelLabel'
 import SettingsNav from '@/components/settings/SettingsNav'
+import { useSettings } from '@core/hooks/useSettings'
+import { getThemeTokens } from '@configs/globalThemeTokens'
 import SshSudoCell, { sudoMode } from '@/components/settings/SshSudoCell'
 import { useConnectionsManagement } from '@/hooks/useConnectionsManagement'
 import { useAISettings } from '@/hooks/useAISettings'
@@ -177,6 +180,15 @@ const ConfigBackupTab = dynamic(() => import('@/components/settings/ConfigBackup
   loading: tabLoading
 })
 
+const PlatformStatusTab = dynamic(() => import('@/components/settings/platform/PlatformStatusTab'), {
+  ssr: false,
+  loading: tabLoading
+})
+const SFlowSettingsTab = dynamic(() => import('@/components/settings/SFlowSettingsTab'), {
+  ssr: false,
+  loading: tabLoading
+})
+
 const DatacentersSection = dynamic(() => import('@/components/settings/green/DatacentersSection'), {
   ssr: false,
   loading: () => <Box sx={{ p: 2, textAlign: 'center' }}><LinearProgress /></Box>
@@ -213,7 +225,8 @@ async function fetchJson(url, init) {
         .map(([k, v]) => `${k}: ${v.join(', ')}`)
       if (fields.length) msg += ' — ' + fields.join('; ')
     }
-    throw new Error(msg)
+    // Keep the body: some refusals carry structured detail (ui#1394).
+    throw Object.assign(new Error(msg), { body: json })
   }
 
   return json
@@ -456,6 +469,8 @@ function ConnectionsTab() {
   const [addConnOpen, setAddConnOpen] = useState(false)
   const [addConnType, setAddConnType] = useState('pve')
   const [editingConn, setEditingConn] = useState(null)
+  // The tab the connection dialog opens on, when a link asks for one.
+  const [editingTab, setEditingTab] = useState(undefined)
   const [detectingCephId, setDetectingCephId] = useState(null)
 
   // Diagnostic modal state
@@ -484,14 +499,32 @@ function ConnectionsTab() {
   const openAddDialog = (type) => {
     setAddConnType(type)
     setEditingConn(null)
+    setEditingTab(undefined)
     setAddConnOpen(true)
   }
 
-  const openEditDialog = (connection) => {
+  const openEditDialog = (connection, tab) => {
     setAddConnType(connection.type)
     setEditingConn(connection)
+    setEditingTab(tab)
     setAddConnOpen(true)
   }
+
+  // A link from elsewhere (the micro-segmentation checks) opens the dialog of
+  // one cluster on one of its tabs: ?tab=connections&connection=<id>&connectionTab=logs.
+  // Once: closing the dialog must not open it again.
+  const linkedConnection = searchParams.get('connection')
+  const linkedTab = searchParams.get('connectionTab')
+  const linkOpened = useRef(null)
+
+  useEffect(() => {
+    if (!linkedConnection || linkOpened.current === linkedConnection) return
+    const connection = pveConnections.find(c => c.id === linkedConnection)
+
+    if (!connection) return
+    linkOpened.current = linkedConnection
+    openEditDialog(connection, linkedTab || undefined)
+  }, [linkedConnection, linkedTab, pveConnections])
 
   const handleSaveConnection = async (formData) => {
     const isExtHypervisor = addConnType === 'vmware' || addConnType === 'xcpng' || addConnType === 'nutanix' || addConnType === 'hyperv'
@@ -546,6 +579,10 @@ function ConnectionsTab() {
       }),
       // Bulk migration limit of a VMware source, per ESXi host (ui#1332), Enterprise only
       ...(addConnType === 'vmware' && migrationAvailable && { migrationMaxPerSourceHost: formData.migrationMaxPerSourceHost }),
+      // Sync interval of a warm migration waiting for a manual cutover, VMware and XCP-ng sources
+      ...((addConnType === 'vmware' || addConnType === 'xcpng') && migrationAvailable && { migrationSyncIntervalSec: formData.migrationSyncIntervalSec }),
+      // Cap on the warm copies reading from one host of a VMware or XCP-ng source (copy-rate-governor)
+      ...((addConnType === 'vmware' || addConnType === 'xcpng') && migrationAvailable && { migrationCopyRateLimitPerHostMBps: formData.migrationCopyRateLimitPerHostMBps }),
       // Provider-only create-with-owner: own the connection by an MSP tenant
       ...(!editingConn?.id && formData.ownerTenantId && { ownerTenantId: formData.ownerTenantId }),
     }
@@ -624,9 +661,15 @@ function ConnectionsTab() {
   // dialog rendered below.
   const [deleteConnectionDialog, setDeleteConnectionDialog] = useState(null)
   const [deletingConnection, setDeletingConnection] = useState(false)
+  // Why the deletion was refused: the links that still use the connection
+  // (ui#1394), or any other error message.
+  const [deleteConnectionConflict, setDeleteConnectionConflict] = useState(null)
+  const [deleteConnectionError, setDeleteConnectionError] = useState(null)
 
   const deleteConnection = (id, type) => {
     const typeName = type === 'pbs' ? 'PBS' : type === 'vmware' ? 'VMware ESXi' : type === 'xcpng' ? 'XCP-ng' : type === 'nutanix' ? 'Nutanix' : type === 'hyperv' ? 'Hyper-V' : 'PVE'
+    setDeleteConnectionConflict(null)
+    setDeleteConnectionError(null)
     setDeleteConnectionDialog({ id, type, typeName })
   }
 
@@ -651,6 +694,10 @@ function ConnectionsTab() {
         await loadHypervConnections()
       }
       setDeleteConnectionDialog(null)
+    } catch (e) {
+      const conflict = usageConflictOf(e?.body)
+      setDeleteConnectionConflict(conflict)
+      setDeleteConnectionError(conflict ? null : e?.message || String(e))
     } finally {
       setDeletingConnection(false)
     }
@@ -1784,6 +1831,7 @@ function ConnectionsTab() {
         type={addConnType}
         initialData={editingConn}
         mode={editingConn ? 'edit' : 'create'}
+        initialTab={editingTab}
         // The Migrations tab only matters once a source hypervisor is set up.
         migrationSourcesConfigured={migrationSourcesConfigured}
       />
@@ -1807,35 +1855,16 @@ function ConnectionsTab() {
       {/* Dialog confirmation suppression connexion — remplace l'ancien
           window.confirm. Le titre i18n existant t('settings.deleteConnectionConfirm')
           est interpolé avec le typeName (PVE / PBS / VMware / …). */}
-      <Dialog
+      <DeleteConnectionDialog
         open={!!deleteConnectionDialog}
-        onClose={() => !deletingConnection && setDeleteConnectionDialog(null)}
-        maxWidth='xs'
-        fullWidth
-      >
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'error.main' }}>
-          <i className='ri-delete-bin-line' style={{ fontSize: 20 }} />
-          {t('settings.deleteConnectionConfirm', { type: deleteConnectionDialog?.typeName || '' })}
-        </DialogTitle>
-        <DialogContent>
-          <Alert severity='warning' sx={{ mt: 1 }}>
-            {t('common.deleteConfirmation')}
-          </Alert>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteConnectionDialog(null)} disabled={deletingConnection}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant='contained'
-            color='error'
-            onClick={confirmDeleteConnection}
-            disabled={deletingConnection}
-          >
-            {deletingConnection ? t('common.loading') : t('common.delete')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        connectionId={deleteConnectionDialog?.id || null}
+        typeName={deleteConnectionDialog?.typeName || ''}
+        deleting={deletingConnection}
+        conflict={deleteConnectionConflict}
+        error={deleteConnectionError}
+        onCancel={() => setDeleteConnectionDialog(null)}
+        onConfirm={confirmDeleteConnection}
+      />
     </>
   )
 }
@@ -2533,6 +2562,10 @@ export default function SettingsPage() {
   const isProviderTenant = currentTenantId === 'default'
 
   const { setPageInfo } = usePageTitle()
+  const { settings: uiSettings } = useSettings()
+
+  // Themes with a panel gap show the menu and the content as two panels
+  const panelGap = getThemeTokens(uiSettings.globalTheme)?.panelGap || 0
 
   // Mode onboarding : l'utilisateur doit configurer une connexion
   const isOnboarding = searchParams.get('onboarding') === 'true'
@@ -2561,12 +2594,13 @@ export default function SettingsPage() {
     { name: 'ldap', group: 'access', label: 'LDAP / Active Directory', icon: 'ri-server-line', component: LdapConfigTab, requiredFeature: Features.LDAP, providerOnly: true },
     { name: 'oidc', group: 'access', label: 'OIDC / SSO', icon: 'ri-shield-keyhole-line', component: OidcConfigTab, requiredFeature: Features.OIDC, providerOnly: true },
     { name: 'identity', group: 'access', label: t('oidc.tenantConnections.tenantTabLabel'), icon: 'ri-shield-user-line', component: TenantIdentityTab, requiredFeature: Features.OIDC, customerTenantPermission: 'admin.identity' },
-    { name: 'api', group: 'access', label: t('settings.apiTokens.tabLabel'), icon: 'ri-code-box-line', component: ApiTokensTab, providerOnly: true },
+    { name: 'api', group: 'access', label: t('settings.apiTokens.tabLabel'), icon: 'ri-code-box-line', component: ApiTokensTab, providerOnly: true, orCustomerTenantPermission: 'admin.apitokens' },
     { name: 'tls', group: 'access', label: t('settings.tls.tabLabel'), icon: 'ri-lock-line', component: TlsTab, providerOnly: true },
     { name: 'alert-thresholds', group: 'monitoring', label: t('settings.alertThresholds.title'), icon: 'ri-alarm-warning-line', component: AlertThresholdsTab, providerOnly: true },
     { name: 'notifications', group: 'monitoring', label: t('settings.notifications'), icon: 'ri-notification-3-line', component: NotificationsTab, requiredFeature: Features.NOTIFICATIONS, providerOnly: true },
     { name: 'syslog', group: 'monitoring', label: t('settings.syslog.tabLabel'), icon: 'ri-broadcast-line', component: SyslogTab, requiredFeature: Features.SYSLOG_FORWARDING, providerOnly: true },
     { name: 'availability', group: 'monitoring', label: t('availability.settings.tabLabel'), icon: 'ri-heart-pulse-line', component: AvailabilitySettingsTab, requiredFeature: Features.SLA_MONITORING, providerOnly: true },
+    { name: 'sflow', group: 'monitoring', label: t('settings.sflow.tabLabel'), icon: 'ri-radar-line', component: SFlowSettingsTab, requiredFeature: Features.SFLOW_MONITORING, providerOnly: true },
     { name: 'broadcast', group: 'monitoring', label: t('settings.broadcast.tabLabel'), icon: 'ri-megaphone-line', component: BroadcastTab, providerOnly: true },
     { name: 'ai', group: 'insights', label: t('settings.ai'), icon: 'ri-robot-line', component: AITab, requiredFeature: Features.AI_INSIGHTS, providerOnly: true },
     { name: 'green', group: 'insights', label: 'RSE / Green IT', icon: 'ri-leaf-line', component: GreenTab, requiredFeature: Features.GREEN_METRICS, providerOnly: true },
@@ -2574,6 +2608,7 @@ export default function SettingsPage() {
     { name: 'white-label', group: 'personalization', label: 'White Label', icon: 'ri-pantone-line', component: WhiteLabelTab, requiredFeature: Features.WHITE_LABEL, superAdminOnly: true },
     { name: 'license', group: 'system', label: t('settings.license'), icon: 'ri-award-line', component: LicenseTab, providerOnly: true },
     { name: 'backup', group: 'system', label: t('settings.configBackup.tabLabel'), icon: 'ri-save-3-line', component: ConfigBackupTab, providerOnly: true },
+    { name: 'platform', group: 'system', label: t('platformStatus.tabLabel'), icon: 'ri-pulse-line', component: PlatformStatusTab, requiredFeature: Features.PLATFORM_STATUS, providerOnly: true },
   ]
 
   // Two different gates, deliberately:
@@ -2623,6 +2658,18 @@ export default function SettingsPage() {
     router.replace(`/settings?${params.toString()}`, { scroll: false })
   }
 
+  const panelsHeight = isOnboarding ? 'calc(100vh - 220px)' : 'calc(100vh - 145px)'
+
+  const tabContent = tabs.map((tab, idx) => {
+    if (mainTab !== idx) return null
+    const TabComponent = tab.component
+    return (
+      <Box key={tabNames[idx]}>
+        <TabComponent />
+      </Box>
+    )
+  })
+
   return (
     <Box sx={{ p: 0 }}>
       {/* Onboarding Banner */}
@@ -2645,24 +2692,27 @@ export default function SettingsPage() {
         </Alert>
       )}
 
-      <Card variant='outlined' sx={{ height: isOnboarding ? 'calc(100vh - 220px)' : 'calc(100vh - 145px)' }}>
-        <CardContent sx={{ height: '100%', display: 'flex', flexDirection: { xs: 'column', md: 'row' }, p: 0, '&:last-child': { pb: 0 } }}>
-          <SettingsNav tabs={tabs} value={mainTab} onChange={handleTabChange} />
+      {panelGap > 0 ? (
+        <Box sx={{ height: panelsHeight, display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: `${panelGap}px` }}>
+          <Card variant='outlined' sx={{ flexShrink: 0, display: 'flex', overflow: 'hidden' }}>
+            <SettingsNav tabs={tabs} value={mainTab} onChange={handleTabChange} bordered={false} />
+          </Card>
+          <Card variant='outlined' sx={{ flex: 1, minWidth: 0, overflow: 'auto', p: 3 }}>
+            {tabContent}
+          </Card>
+        </Box>
+      ) : (
+        <Card variant='outlined' sx={{ height: panelsHeight }}>
+          <CardContent sx={{ height: '100%', display: 'flex', flexDirection: { xs: 'column', md: 'row' }, p: 0, '&:last-child': { pb: 0 } }}>
+            <SettingsNav tabs={tabs} value={mainTab} onChange={handleTabChange} />
 
-          {/* Tab Content */}
-          <Box sx={{ flex: 1, minWidth: 0, overflow: 'auto', p: 3 }}>
-            {tabs.map((tab, idx) => {
-              if (mainTab !== idx) return null
-              const TabComponent = tab.component
-              return (
-                <Box key={tabNames[idx]}>
-                  <TabComponent />
-                </Box>
-              )
-            })}
-          </Box>
-        </CardContent>
-      </Card>
+            {/* Tab Content */}
+            <Box sx={{ flex: 1, minWidth: 0, overflow: 'auto', p: 3 }}>
+              {tabContent}
+            </Box>
+          </CardContent>
+        </Card>
+      )}
     </Box>
   )
 }

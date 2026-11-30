@@ -35,7 +35,7 @@ describe('PUBLIC_API_ALLOWLIST data', () => {
       expect(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).toContain(entry.method)
       expect([
         'Monitoring', 'VMs', 'Snapshots', 'Backups', 'Storage', 'HA', 'Pools', 'Network', 'Firewall', 'Tasks',
-        'Tenants', 'vDCs', 'RBAC', 'Users',
+        'Tenants', 'vDCs', 'RBAC', 'Users', 'Identity', 'Templates',
       ]).toContain(entry.tag)
       expect(entry.routeFile).toMatch(/^src\/app\/api\/v1\/.+\/route\.ts$/)
       expect(entry.summary.length).toBeGreaterThan(0)
@@ -108,9 +108,16 @@ describe('shared canonical matcher', () => {
       'public-health': '/api/v1/public/health',
       'vm-create': '/api/v1/connections/c1/guests/qemu/pve1',
       'vm-config-get': `${guest}/config`,
+      'vm-status': `${guest}/status`,
       'vm-config-update': `${guest}/config`,
       'vm-power': `${guest}/shutdown`,
       'vm-clone': `${guest}/clone`,
+      'vm-nextid': '/api/v1/connections/c1/cluster/nextid',
+      'templates-catalog': '/api/v1/templates/catalog',
+      'templates-blueprints': '/api/v1/templates/blueprints',
+      'templates-blueprint-get': '/api/v1/templates/blueprints/bp1',
+      'template-deploy': '/api/v1/templates/deploy',
+      'template-deployment-get': '/api/v1/templates/deployments/dep1',
       'vm-template': `${guest}/template`,
       'vm-disk-resize': `${guest}/disk/resize`,
       'vm-disk-move': `${guest}/disk/move`,
@@ -121,6 +128,8 @@ describe('shared canonical matcher', () => {
       'vm-remote-migrate-check': `${guest}/remote-migrate/check`,
       'vm-remote-migrate-prepare-get': `${guest}/remote-migrate/prepare`,
       'vm-remote-migrate-prepare': `${guest}/remote-migrate/prepare`,
+      'vm-remote-migrate-shared-storage': `${guest}/remote-migrate/shared-storage`,
+      'vm-remote-migrate-handover': `${guest}/remote-migrate/handover`,
       'vm-delete': guest,
       'vm-notes-get': `${vmKey}/notes`,
       'vm-notes-update': `${vmKey}/notes`,
@@ -158,6 +167,7 @@ describe('shared canonical matcher', () => {
       'storage-config-read': '/api/v1/connections/c1/storage/nfs-main',
       'storage-update': '/api/v1/connections/c1/storage/nfs-main',
       'storage-scan': '/api/v1/connections/c1/nodes/pve1/storage-scan',
+      'storage-san-luns': '/api/v1/connections/c1/nodes/pve1/san-luns',
       'storage-content-delete': '/api/v1/connections/c1/nodes/pve1/storage/local/content/local%3Aiso%2Fdebian.iso',
       'storage-download-url': '/api/v1/connections/c1/nodes/pve1/storage/local/download-url',
       'aplinfo-list': '/api/v1/connections/c1/nodes/pve1/aplinfo',
@@ -222,8 +232,6 @@ describe('shared canonical matcher', () => {
       'fw-node-rule-create': '/api/v1/firewall/nodes/c1/pve1/rules',
       'fw-node-rule-update': '/api/v1/firewall/nodes/c1/pve1/rules/2',
       'fw-node-rule-delete': '/api/v1/firewall/nodes/c1/pve1/rules/2',
-      'fw-microseg-base-generate': '/api/v1/firewall/microseg/c1/generate-base',
-      'fw-vm-isolate': '/api/v1/firewall/microseg/c1/vm/pve1/qemu/100/isolate',
       'fw-vm-get': '/api/v1/firewall/vms/c1/pve1/qemu/100',
       'fw-vm-rule-create': '/api/v1/firewall/vms/c1/pve1/qemu/100',
       'fw-vm-options-update': '/api/v1/firewall/vms/c1/pve1/qemu/100',
@@ -262,6 +270,18 @@ describe('shared canonical matcher', () => {
       'rbac-assignment-create': '/api/v1/rbac/assignments',
       'rbac-assignment-update': '/api/v1/rbac/assignments/a1',
       'rbac-assignment-delete': '/api/v1/rbac/assignments/a1',
+      'service-accounts-list': '/api/v1/service-accounts',
+      'service-account-get': '/api/v1/service-accounts/sa1',
+      'service-account-tokens-list': '/api/v1/service-accounts/sa1/tokens',
+      'service-account-create': '/api/v1/service-accounts',
+      'service-account-update': '/api/v1/service-accounts/sa1',
+      'service-account-delete': '/api/v1/service-accounts/sa1',
+      'service-account-token-create': '/api/v1/service-accounts/sa1/tokens',
+      'service-account-token-delete': '/api/v1/service-accounts/sa1/tokens/t1',
+      'service-account-token-rotate': '/api/v1/service-accounts/sa1/tokens/t1/rotate',
+      'tenant-oidc-connection-get': '/api/v1/auth/oidc/connections/t1',
+      'tenant-oidc-connection-update': '/api/v1/auth/oidc/connections/t1',
+      'tenant-oidc-connection-delete': '/api/v1/auth/oidc/connections/t1',
       'admin-vdc-create': '/api/v1/admin/vdcs',
       'admin-vdc-update': '/api/v1/admin/vdcs/vdc-1',
       'admin-vdc-delete': '/api/v1/admin/vdcs/vdc-1',
@@ -305,6 +325,11 @@ describe('method-aware matching', () => {
     expect(allowedMethodsForPath('/api/v1/nope')).toEqual([])
   })
 
+  it('opens the next free VMID of a connection to the VM read and write scopes (roadmap#265)', () => {
+    expect(matchPublicApiPath('/api/v1/connections/c1/cluster/nextid', 'GET')).toEqual({ ok: true, entryId: 'vm-nextid', params: { id: 'c1' } })
+    expect(getAllowlistEntryById('vm-nextid')?.requiredScopes).toEqual(['vms:read', 'vms:power', 'vms:write', 'vms:snapshot', 'vms:migrate', 'vms:delete'])
+  })
+
   it('the VM {action} entry never swallows clone, template, unlock or migrate', () => {
     const guest = '/api/v1/connections/c1/guests/qemu/pve1/100'
     expect(matchPublicApiPath(`${guest}/start`, 'POST').entryId).toBe('vm-power')
@@ -330,6 +355,11 @@ describe('method-aware matching', () => {
       expect(matchPublicApiPath(`${jobs}/${spelling}`, 'GET').ok, spelling).toBe(false)
     }
     expect(matchPublicApiPath(`${jobs}/runs/guests`, 'POST').entryId).toBe('backup-job-guests')
+  })
+
+  it('keeps the micro-segmentation relay closed to public API tokens, reads and the emergency stop alike', () => {
+    expect(matchPublicApiPath('/api/v1/firewall/microseg/c1/policy', 'GET').ok).toBe(false)
+    expect(matchPublicApiPath('/api/v1/firewall/microseg/c1/emergency-stop', 'POST').ok).toBe(false)
   })
 
   it('a PBS snapshot id carries its slashes encoded in its one segment only', () => {

@@ -17,11 +17,12 @@ import { applyRrdWindow, presetRangeMeta, resolveRrdRequest } from '@/lib/metric
 import { buildClusterCapacity, buildNodeCapacities, buildStoragePools, computeStoppedAllocation, storageEntryKey, type ConnectionSnapshot } from '@/lib/resources/capacity'
 
 import { demoAvailabilityResponse, demoSettings } from './availabilityDemo'
-import { demoCephCrush, demoCephExporterFailures, demoCephExporterNodes, demoCephExporterOsd, demoCephHistory, demoCephLive, demoCephOkToStop, demoCephStatus, demoCrushRules, demoCrushTree, parseDemoHistoryOsds } from './cephCockpitDemo'
+import { demoCephCrush, demoCephExporterFailures, demoCephLog, demoCephExporterNodes, demoCephExporterOsd, demoCephHistory, demoCephLive, demoCephOkToStop, demoCephStatus, demoCrushRules, demoCrushTree, parseDemoHistoryOsds } from './cephCockpitDemo'
 import { demoDrainPlan } from './hostDrainDemo'
 import mockDataJson from './mock-data.json'
 import { domainMock, resolveDomainMock } from './mocks'
 import { demoGpuExtraResources, demoGpuGuestConfig } from './mocks/gpu'
+import { microsegGuestOverlay } from './mocks/microseg'
 import cloudImagesJson from '@/data/cloudImages.json'
 
 // ---------------------------------------------------------------------------
@@ -195,6 +196,16 @@ function applyDemoLoadSpread(): void {
 }
 
 /** Node list for a connection, load spread applied. */
+/** The bridges of a demo node, as the preflight route reads them: its own network and the Ceph network. */
+function demoNodeNetworks(ip: string | undefined): { network: string; iface: string; type: string; address: string }[] {
+  if (!ip) return []
+  const host = ip.split('.')[3]
+  return [
+    { network: '10.10.20.0/24', iface: 'vmbr1', type: 'bridge', address: `10.10.20.${host}` },
+    { network: `${ip.split('.').slice(0, 3).join('.')}.0/24`, iface: 'vmbr0', type: 'bridge', address: ip },
+  ].sort((a, b) => a.network.localeCompare(b.network, undefined, { numeric: true }))
+}
+
 function demoNodes(connId: string): any[] {
   applyDemoLoadSpread()
   return demoDataset(`/api/v1/connections/${connId}/nodes`)
@@ -243,6 +254,19 @@ function demoDrsLoad(connId: string): { hot: DemoDrsNode[], cool: DemoDrsNode[],
     hot: nodes.filter(n => n.mem > avg + 2).sort((a, b) => b.mem - a.mem),
     cool: nodes.filter(n => n.mem < avg).sort((a, b) => a.mem - b.mem),
     guests: demoResources(connId).filter(g => g.type === 'qemu' && g.status === 'running' && !DEMO_DRS_RULE_VMIDS.has(g.vmid)),
+  }
+}
+
+/** The one cluster-wide balancing domain the orchestrator would publish, with its memory spread. */
+function demoBalancingDomain(connId: string) {
+  const nodes = demoNodes(connId)
+  const mem = nodes.map(n => ((n.mem || 0) / (n.maxmem || 1)) * 100)
+  const spread = mem.length > 1 ? Math.max(...mem) - Math.min(...mem) : 0
+  return {
+    connection_id: connId,
+    nodes: nodes.map(n => n.node).sort((a, b) => a.localeCompare(b)),
+    guests: demoResources(connId).filter(g => g.type === 'qemu' && g.status === 'running').length,
+    spread: Math.round(spread * 10) / 10,
   }
 }
 
@@ -610,6 +634,7 @@ const DEMO_HARDENING_CHECKS: any[] = [
   { id: 'cluster_policy_out', name: 'Outbound policy = DROP', category: 'cluster', severity: 'medium', maxPoints: 10, status: 'fail', entity: 'Cluster', details: 'Datacenter outbound policy is ACCEPT on both clusters' },
   { id: 'pve_version', name: 'PVE version up to date', category: 'cluster', severity: 'medium', maxPoints: 10, status: 'pass', entity: 'Cluster', details: 'Compliant on every node checked' },
   { id: 'backup_schedule', name: 'Backup jobs configured', category: 'cluster', severity: 'high', maxPoints: 15, status: 'pass', entity: 'Cluster', details: 'Compliant on every node checked' },
+  { id: 'backup_encryption', name: 'Backups encrypted', category: 'cluster', severity: 'medium', maxPoints: 10, status: 'pass', entity: '3 jobs', details: 'All 3 enabled backup job(s) write to an encrypted Proxmox Backup Server storage' },
   { id: 'ha_enabled', name: 'High availability configured', category: 'cluster', severity: 'medium', maxPoints: 10, status: 'warning', entity: 'Cluster', details: '11 of 24 protected guests are in the HA manager' },
   { id: 'storage_replication', name: 'Storage replication configured', category: 'cluster', severity: 'medium', maxPoints: 10, status: 'pass', entity: 'Cluster', details: 'Compliant on every node checked' },
   { id: 'pool_isolation', name: 'Resource pool isolation', category: 'cluster', severity: 'medium', maxPoints: 10, status: 'pass', entity: 'Cluster', details: 'Compliant on every node checked' },
@@ -2292,6 +2317,17 @@ export const EXTRA_MOCKS: MockDataMap = {
     return generateOrchestratorAlerts().filter(a => a.status === 'active')
   },
 
+  // --- Firewall log collection of a cluster (the Logs tab of its connection):
+  // both demo clusters read their logs through the Proxmox API, the default.
+  'GET:/api/v1/connections/demo-pve-cluster-001/log-collection': {
+    mode: 'api', receiver_host: '', receiver_port: 6344, queue_mb: 256, budget_lines_per_min: 30000, receiver_default: '10.10.10.5',
+    ssh_enabled: true, has_policy: true, limits: { min_queue_mb: 16, max_queue_mb: 4096, min_budget: 1000, max_budget: 300000 }, nodes: [], run: null, busy: false,
+  },
+  'GET:/api/v1/connections/demo-pve-dr-001/log-collection': {
+    mode: 'api', receiver_host: '', receiver_port: 6344, queue_mb: 256, budget_lines_per_min: 30000, receiver_default: '10.10.10.5',
+    ssh_enabled: true, has_policy: false, limits: { min_queue_mb: 16, max_queue_mb: 4096, min_budget: 1000, max_budget: 300000 }, nodes: [], run: null, busy: false,
+  },
+
   // --- Cluster options and pools, both clusters ---
   'GET:/api/v1/connections/demo-pve-cluster-001/cluster/options': {
     data: {
@@ -2746,8 +2782,10 @@ export const EXTRA_MOCKS: MockDataMap = {
   // --- VMs list ---
   get 'GET:/api/v1/vms'() {
     const resources = demoResources('demo-pve-cluster-001')
+    // The guests of the demo micro-segmentation zones carry their zone tag and an address, as the map reads them.
     const vms = resources.map((r: any) => ({
       ...r,
+      ...microsegGuestOverlay(Number(r.vmid), r.tags),
       connId: 'demo-pve-cluster-001',
       connName: 'Production Cluster',
     }))
@@ -2998,6 +3036,8 @@ export const EXTRA_MOCKS: MockDataMap = {
           recommendations: 5,
         },
       },
+      // The cluster card reads its load spread from the engine's domains.
+      balancing_domains: [demoBalancingDomain('demo-pve-cluster-001')],
     }
   },
   get 'GET:/api/v1/orchestrator/drs/recommendations'() {
@@ -3066,7 +3106,6 @@ export const EXTRA_MOCKS: MockDataMap = {
   'GET:/api/v1/orchestrator/drs/settings': {
     enabled: true,
     mode: 'manual',
-    balancing_method: 'memory',
     balancing_mode: 'used',
     balance_types: ['vm', 'ct'],
     maintenance_nodes: [],
@@ -3488,6 +3527,39 @@ function lookupMock(method: string, urlPath: string, url?: URL): any | Response 
   }
 
   // --- 4d. Ceph cockpit history (Enterprise, as the demo announces): depends on ?range= ---
+  // First step of the Ceph deploy wizard (ui#1450): the demo nodes, without the packages. The
+  // writes that follow (install, init) get the generic demo refusal, like every Ceph write.
+  const cephPreflightMatch = method === 'GET' ? /^\/api\/v1\/connections\/([^/]+)\/ceph\/preflight$/.exec(cleanPath) : null
+  if (cephPreflightMatch) {
+    const nodes = (demoNodes(cephPreflightMatch[1]) || []).map((n: any) => ({
+      node: n.node, online: n.status !== 'offline', address: n.ip ?? null, ceph: 'absent', pveVersion: '9.2.26', repository: 'no-subscription', ssh: 'ok',
+      networks: n.status === 'offline' ? [] : demoNodeNetworks(n.ip),
+    }))
+    return { data: { nodes, releases: ['tentacle', 'squid'] } }
+  }
+
+  // Logs tab of the Ceph cockpit (ui#1450): as the route, the online nodes come with a read that names none.
+  const cephLogMatch = method === 'GET' ? /^\/api\/v1\/connections\/([^/]+)\/ceph\/log$/.exec(cleanPath) : null
+  if (cephLogMatch) {
+    const inventory = cephLogMatch[1] === 'demo-pve-dr-001' ? DEMO_CEPH_DR : DEMO_CEPH_PROD
+    const nodes = (demoNodes(cephLogMatch[1]) || [])
+      .filter((n: any) => n.status !== 'offline')
+      .map((n: any) => n.node as string)
+      .sort((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }))
+    const asked = (url?.searchParams ?? new URL(`http://demo${urlPath}`).searchParams).get('node')
+    if (asked !== null && !nodes.includes(asked)) return NextResponse.json({ error: 'Invalid node name' }, { status: 400 })
+    const node = asked ?? nodes[0]
+    if (!node) return NextResponse.json({ error: 'No online node' }, { status: 503 })
+    return { data: { node, ...(asked === null ? { nodes } : {}), ...demoCephLog(inventory, node, Date.now()) } }
+  }
+
+  // Create OSD dialog: one free NVMe disk per node; the creation itself gets the demo refusal.
+  const cephDisksMatch = method === 'GET' ? /^\/api\/v1\/connections\/([^/]+)\/nodes\/([^/]+)\/ceph\/disks$/.exec(cleanPath) : null
+  if (cephDisksMatch) {
+    const free = { devpath: '/dev/nvme4n1', sizeBytes: 3_840_755_982_336, model: 'SAMSUNG MZQL23T8HCLS-00A07', serial: `S64HNE0T${cephDisksMatch[2].replace(/\D/g, '').padStart(3, '0')}`, type: 'nvme', wearout: '100' }
+    return { data: { disks: [free], journalDisks: [], ssh: 'ok' } }
+  }
+
   const cephHistoryMatch = method === 'GET' ? /^\/api\/v1\/orchestrator\/ceph\/([^/]+)\/history$/.exec(cleanPath) : null
   if (cephHistoryMatch) {
     // Any other id reads as the production cluster, like normaliseConnectionId does for the other routes.
@@ -4122,9 +4194,7 @@ export function demoResponse(req: Request): NextResponse | Response | Promise<Ne
   // --- sFlow mock data ---
   if (cleanPath === '/api/v1/orchestrator/sflow') {
     const endpoint = urlObj.searchParams.get('endpoint') || 'status'
-    const now = Math.floor(Date.now() / 1000)
     const demoNodes = ['pve-node-01', 'pve-node-02', 'pve-node-03']
-    const demoIPs = ['10.10.10.1', '10.10.10.2', '10.10.10.3', '10.10.10.10', '10.10.10.20', '10.10.10.30', '192.168.1.100', '192.168.1.200']
 
     if (endpoint === 'status') {
       return NextResponse.json({
@@ -4151,69 +4221,6 @@ export function demoResponse(req: Request): NextResponse | Response | Promise<Ne
       return NextResponse.json(vms.map(vm => ({
         ...vm, bytes_in: Math.floor(Math.random() * 5e9 + 1e8), bytes_out: Math.floor(Math.random() * 1e9 + 1e7), packets: Math.floor(Math.random() * 1e6),
       })), { headers: demoHeaders })
-    }
-
-    if (endpoint === 'top-ports') {
-      const portList = [
-        { port: 443, protocol: 'TCP', service: 'HTTPS' },
-        { port: 80, protocol: 'TCP', service: 'HTTP' },
-        { port: 22, protocol: 'TCP', service: 'SSH' },
-        { port: 5432, protocol: 'TCP', service: 'PostgreSQL' },
-        { port: 8006, protocol: 'TCP', service: 'PVE API' },
-        { port: 53, protocol: 'UDP', service: 'DNS' },
-        { port: 3306, protocol: 'TCP', service: 'MySQL' },
-        { port: 9090, protocol: 'TCP', service: 'Prometheus' },
-      ]
-      const total = portList.length
-      return NextResponse.json(portList.map((p, i) => {
-        const bytes = Math.floor((total - i) * 1e9 * Math.random() + 5e7)
-        return { ...p, bytes, packets: Math.floor(bytes / 1000), percent: (total - i) * 10 + Math.random() * 5 }
-      }), { headers: demoHeaders })
-    }
-
-    if (endpoint === 'ip-pairs') {
-      // Deterministic pairs with one dominant flow (web-prod-01 → db-primary via PostgreSQL)
-      const pairs = [
-        // Dominant flow: web server hammering database
-        { src_ip: '10.10.10.10', dst_ip: '10.10.10.20', bytes: 18_500_000_000, packets: 12_000_000, protocol: 'TCP', dst_port: 5432 },
-        { src_ip: '10.10.10.10', dst_ip: '10.10.10.30', bytes: 8_200_000_000, packets: 5_500_000, protocol: 'TCP', dst_port: 443 },
-        { src_ip: '10.10.10.10', dst_ip: '192.168.1.100', bytes: 4_100_000_000, packets: 2_800_000, protocol: 'TCP', dst_port: 443 },
-        // Secondary flows
-        { src_ip: '10.10.10.20', dst_ip: '10.10.10.30', bytes: 2_500_000_000, packets: 1_600_000, protocol: 'TCP', dst_port: 443 },
-        { src_ip: '10.10.10.3', dst_ip: '10.10.10.10', bytes: 1_800_000_000, packets: 1_200_000, protocol: 'TCP', dst_port: 8006 },
-        { src_ip: '192.168.1.100', dst_ip: '10.10.10.10', bytes: 1_500_000_000, packets: 980_000, protocol: 'TCP', dst_port: 80 },
-        { src_ip: '10.10.10.2', dst_ip: '10.10.10.20', bytes: 1_200_000_000, packets: 750_000, protocol: 'TCP', dst_port: 5432 },
-        { src_ip: '10.10.10.30', dst_ip: '10.10.10.1', bytes: 950_000_000, packets: 620_000, protocol: 'TCP', dst_port: 22 },
-        { src_ip: '192.168.1.200', dst_ip: '10.10.10.10', bytes: 800_000_000, packets: 520_000, protocol: 'TCP', dst_port: 443 },
-        { src_ip: '10.10.10.1', dst_ip: '10.10.10.2', bytes: 650_000_000, packets: 430_000, protocol: 'UDP', dst_port: 53 },
-        { src_ip: '10.10.10.10', dst_ip: '10.10.10.1', bytes: 500_000_000, packets: 320_000, protocol: 'TCP', dst_port: 9090 },
-        { src_ip: '10.10.10.3', dst_ip: '10.10.10.20', bytes: 380_000_000, packets: 250_000, protocol: 'TCP', dst_port: 3306 },
-        { src_ip: '10.10.10.2', dst_ip: '10.10.10.3', bytes: 280_000_000, packets: 180_000, protocol: 'TCP', dst_port: 22 },
-        { src_ip: '192.168.1.100', dst_ip: '10.10.10.30', bytes: 220_000_000, packets: 140_000, protocol: 'TCP', dst_port: 443 },
-        { src_ip: '10.10.10.20', dst_ip: '10.10.10.1', bytes: 180_000_000, packets: 115_000, protocol: 'UDP', dst_port: 53 },
-      ]
-      return NextResponse.json(pairs, { headers: demoHeaders })
-    }
-
-    if (endpoint === 'timeseries/vm') {
-      const points = Array.from({ length: 60 }, (_, i) => ({
-        time: now - (59 - i) * 60, bytes_in: Math.floor(Math.random() * 5e7 + 1e6), bytes_out: Math.floor(Math.random() * 1e7 + 5e5), packets: Math.floor(Math.random() * 50000),
-      }))
-      return NextResponse.json(points, { headers: demoHeaders })
-    }
-
-    if (endpoint === 'timeseries/all-vms') {
-      return NextResponse.json([
-        { vmid: 100, vm_name: 'web-prod-01', points: Array.from({ length: 60 }, (_, i) => ({ time: now - (59 - i) * 60, bytes_in: Math.floor(Math.random() * 3e7), bytes_out: Math.floor(Math.random() * 5e6) })) },
-        { vmid: 200, vm_name: 'db-primary', points: Array.from({ length: 60 }, (_, i) => ({ time: now - (59 - i) * 60, bytes_in: Math.floor(Math.random() * 8e7), bytes_out: Math.floor(Math.random() * 2e7) })) },
-      ], { headers: demoHeaders })
-    }
-
-    if (endpoint === 'timeseries/ip') {
-      const points = Array.from({ length: 60 }, (_, i) => ({
-        time: now - (59 - i) * 60, bytes_in: Math.floor(Math.random() * 2e7 + 5e5),
-      }))
-      return NextResponse.json(points, { headers: demoHeaders })
     }
 
     if (endpoint === 'agents') {

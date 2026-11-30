@@ -10,8 +10,8 @@ import { verifyPassword, hashPassword, needsRehash, burnPasswordCheck } from "./
 import { auditKeptForLastSuperAdmin, isExternalProvider, isLastLocalSuperAdmin, localPasswordOnExternalSignIn } from "./localLogin"
 import { readGroupsClaim, isLdapGroupAllowed } from "./groupMapping"
 import { authenticateLdapDetailed, isLdapEnabled, getLdapConfig, resolveLdapRole, syncLdapRoleAssignment } from "./ldap"
-import { getOidcConfig, oidcSeedRoleId, syncOidcRoleAssignment, type OidcConfig } from "./oidc"
-import { auditOidcLinkRefusal, auditOidcUnverifiedLink, holdsProtectedRole, isEmailVouched, oidcLinkRefusal, OIDC_LINK_REFUSED } from "./oidcLinking"
+import { getOidcConfig, holdsMappedGroup, oidcSeedRoleId, syncOidcRoleAssignment, type OidcConfig } from "./oidc"
+import { auditOidcLinkRefusal, auditOidcUnverifiedLink, holdsProtectedRole, isEmailVouched, oidcLinkRefusal, OIDC_GROUP_REQUIRED, OIDC_LINK_REFUSED } from "./oidcLinking"
 import { connectionIdFromProvider, getOidcConnection, isTenantConnection, listActiveOidcConnections, PROVIDER_CONNECTION_ID, providerIdFor } from "./oidcConnections"
 import { signInWithTenantConnection } from "./tenantOidcSignIn"
 import { bindConnectionHttpOptions, connectionHttpOptions, resolveOidcMetadata, type OidcMetadata } from "./oidcMetadata"
@@ -20,6 +20,7 @@ import { createSession, evaluateSession, revokeSession, touchSession } from "./s
 import { sessionDurations } from "./durations"
 import { beginLoginAttempt } from "./loginLockout"
 import { withTotpThrottle } from "./totpThrottle"
+import { isServiceAccountEmail } from "@/lib/service-accounts"
 
 export type UserRole = "super_admin" | "admin" | "operator" | "viewer"
 
@@ -31,6 +32,8 @@ export interface AuthUser {
   role: UserRole
   authProvider: "credentials" | "ldap" | "oidc"
   tenantId: string
+  /** Set only while the account still has to enroll in 2FA. */
+  mustEnroll2fa?: boolean
 }
 
 declare module "next-auth" {
@@ -402,6 +405,11 @@ export const authOptions: NextAuthOptions = {
         }
 
         const email = ldapUser.email.toLowerCase()
+        // A service account address is never a person's (issue #1404).
+        if (isServiceAccountEmail(email)) {
+          await logLdapRefusal(credentials.username, "service_account", `${ldapUser.dn} carries a service account address`)
+          throw new Error("Invalid LDAP credentials")
+        }
 
         // Chercher ou créer l'utilisateur (Postgres)
         let user = await prisma.user.findUnique({
@@ -578,6 +586,15 @@ export const authOptions: NextAuthOptions = {
         const { groups, groupsClaimIsArray } = readGroupsClaim(profile as any, oidcConfig.claimGroups)
 
         if (!email) return false
+        // A service account address is never a person's (issue #1404).
+        if (isServiceAccountEmail(email)) return false
+
+        // Checked before anything is read or written: a refused user leaves no
+        // account behind, and one who lost every mapped group no longer gets in.
+        if (oidcConfig.requireGroup && !holdsMappedGroup(groups, oidcConfig)) {
+          await auditOidcLinkRefusal(email, "no_mapped_group", PROVIDER_CONNECTION_ID)
+          return `/login?error=${OIDC_GROUP_REQUIRED}`
+        }
 
         // Look up by (provider connection, sub) first, then by email. The
         // subject alone is not an identity: a tenant IdP may issue the same one.
@@ -872,6 +889,21 @@ export const authOptions: NextAuthOptions = {
         throw new Error(`Session not valid: ${reason}`)
       }
 
+      // A 2FA requirement that appeared during this session (per-user flag,
+      // super_admin policy switched on or super_admin role granted, TOTP
+      // cleared by an admin) ends it (roadmap#280). Route handlers cannot
+      // re-issue the cookie, so the proxy would keep reading the old value
+      // and the routes that do not check it themselves would keep answering.
+      // The next sign-in sends the user to enrollment.
+      if (ctx.mustEnroll2fa && !token.mustEnroll2fa) {
+        try {
+          await revokeSession(sid, token.id as string)
+        } catch (e: any) {
+          console.warn('[auth-session] revoke on 2FA requirement failed:', e?.message ?? e)
+        }
+        throw new Error('Session not valid: 2FA enrollment required')
+      }
+
       token.tenantId = ctx.tenantId
       token.mustEnroll2fa = ctx.mustEnroll2fa
       if (!token.authAt && ctx.session) token.authAt = ctx.session.createdAt.getTime()
@@ -906,6 +938,9 @@ export const authOptions: NextAuthOptions = {
         role: token.role as UserRole,
         authProvider: token.authProvider as "credentials" | "ldap" | "oidc",
         tenantId: (token.tenantId as string) || 'default',
+        // Refreshed from the database on every read by the jwt callback above.
+        // The permission checks refuse a session that carries it.
+        ...(token.mustEnroll2fa ? { mustEnroll2fa: true } : {}),
       }
 
       return session
@@ -1115,7 +1150,10 @@ export function buildOidcProvider(oidcConfig: OidcConfig, metadata: OidcMetadata
     clientId: oidcConfig.clientId,
     clientSecret: oidcConfig.clientSecret || '',
     idToken: true,
-    checks: ['state'] as any,
+    // PKCE (S256) on every connection (issue #1481): an IdP client that
+    // requires it refuses an authorization request without a code challenge,
+    // and one that does not ignores it (RFC 7636).
+    checks: ['pkce', 'state'] as any,
     allowDangerousEmailAccountLinking: true,
     profile(profile: any) {
       return {

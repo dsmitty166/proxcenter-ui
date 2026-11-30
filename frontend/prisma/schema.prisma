@@ -72,6 +72,13 @@ model Connection {
   migrationMaxParallel      Int?
   migrationMaxPerNode       Int?
   migrationMaxPerSourceHost Int?
+  // On a VMware or XCP-ng source, cap in MB/s on the warm copies reading from
+  // one of its hosts, shared by those copies whatever their batch
+  // (lib/migration/warm/copy-rate-governor). Null = no cap. Enterprise.
+  migrationCopyRateLimitPerHostMBps Int?
+  // Seconds between two delta passes of a warm migration waiting for a manual
+  // cutover out of this source (VMware, XCP-ng); null = 60.
+  migrationSyncIntervalSec  Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -83,6 +90,7 @@ model Connection {
   // — they let the FKs exist without needing to be queried from this side.
   greenConfig     ConnectionGreenConfig?
   nodeGreenConfig NodeGreenConfig[]
+  complianceRiskAcceptances ComplianceRiskAcceptance[]
 
   providerConnection ProviderConnection?
   licenseMapping     LicenseMapping?
@@ -348,7 +356,31 @@ model MigrationJob {
   // `status = "cancelled"`, which is the durable signal.
   cutoverRequestedAt       DateTime? @map("cutover_requested_at")
   forcePowerOffRequestedAt DateTime? @map("force_poweroff_requested_at")
+  // Set while a warm job waiting for a manual cutover sleeps between two delta
+  // passes: it then holds no batch slot and counts against no migration limit,
+  // and takes its place back before the next pass (lib/migration/warm/hold-slot).
+  holdIdleAt               DateTime? @map("hold_idle_at")
+  // Interval between two syncs the engine suggests for this waiting job, from
+  // the syncs it measured (lib/migration/warm/sync-interval). Null until two
+  // syncs of the hold have run.
+  suggestedSyncIntervalSec Int?      @map("suggested_sync_interval_sec")
+  // What those syncs measured (change rate, copy rate, fixed costs), so the
+  // cutover can be estimated for any interval (CutoverMeasure).
+  syncMeasure              Json?     @map("sync_measure")
   rootChoice               String?   @map("root_choice")
+  // Test of a waiting warm migration (lib/migration/warm/migration-test):
+  // the operator's request (storage, network, time limit), a request to stop
+  // it, and what the engine reports while it runs (test VM, overlay size).
+  testRequest              Json?     @map("test_request")
+  testStopRequestedAt      DateTime? @map("test_stop_requested_at")
+  testState                Json?     @map("test_state")
+  // The operator cancelled and asked to remove what was copied on the target.
+  cancelRemovesTarget      Boolean   @default(false) @map("cancel_removes_target")
+  // Heartbeat of a warm copy reading under the copy rate cap, refreshed every
+  // 10 s while a reader runs and cleared when it stops: the copies whose
+  // heartbeat is under 30 s old share the cap of their batch and of their
+  // source host (lib/migration/warm/copy-rate-governor).
+  copyActiveAt             DateTime? @map("copy_active_at")
 
   error            String?
 
@@ -380,6 +412,7 @@ model MigrationJob {
   @@index([sourceConnectionId])
   @@index([targetConnectionId])
   @@index([batchId])
+  @@index([copyActiveAt])
   @@map("migration_jobs")
 }
 
@@ -394,6 +427,10 @@ model MigrationBatch {
   targetConnectionId String   @map("target_connection_id")
   // Jobs of the batch running at once, 1..BULK_CONCURRENCY_MAX.
   concurrency        Int      @default(1)
+  // Copy rate cap of the batch (lib/migration/warm/copy-rate, CopyRateLimit:
+  // MB/s, optional time window), shared by its jobs while they copy and
+  // changeable while the batch runs. Null = no cap of its own.
+  copyRateLimit      Json?    @map("copy_rate_limit")
   status             String   @default("running") // running|paused|cancelled|completed
   createdAt          DateTime @default(now()) @map("created_at")
   updatedAt          DateTime @updatedAt @map("updated_at")
@@ -439,6 +476,10 @@ model User {
   // OIDC or LDAP. Set by a super admin, or kept for the last super admin.
   localLoginAllowed Boolean @default(false) @map("local_login_allowed")
   enabled      Boolean   @default(true)
+  // A service account (issue #1404): no password, no interactive login, only
+  // API tokens, which take its roles instead of their creator's.
+  serviceAccount Boolean @default(false) @map("service_account")
+  description  String?
   lastLoginAt  DateTime? @map("last_login_at")
   createdAt    DateTime  @map("created_at")
   updatedAt    DateTime  @map("updated_at")
@@ -456,7 +497,8 @@ model User {
   rolesGranted        RbacUserRole[]       @relation("RbacUserRoleGrantedBy")
   permissionsAssigned RbacUserPermission[] @relation("RbacUserPermissionUser")
   permissionsGranted  RbacUserPermission[] @relation("RbacUserPermissionGrantedBy")
-  apiTokens           ApiToken[]
+  apiTokens           ApiToken[]           @relation("ApiTokenCreator")
+  serviceAccountTokens ApiToken[]          @relation("ApiTokenServiceAccount")
   serviceDeskAssignments        RbacServiceDeskAssignment[] @relation("RbacServiceDeskAssignmentUser")
   serviceDeskAssignmentsGranted RbacServiceDeskAssignment[] @relation("RbacServiceDeskAssignmentGrantedBy")
 
@@ -587,10 +629,16 @@ model ApiToken {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 
-  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  creator User?  @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  // The service account the token acts as (issue #1404): its roles bound the
+  // token instead of the creator's. Deleting the account deletes its tokens.
+  serviceAccountId String?  @map("service_account_id")
+
+  tenant         Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  creator        User?  @relation("ApiTokenCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  serviceAccount User?  @relation("ApiTokenServiceAccount", fields: [serviceAccountId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+  @@index([serviceAccountId])
   // Offboarding lists "tokens created by this user" (#632).
   @@index([createdByUserId])
   @@map("api_tokens")
@@ -662,6 +710,9 @@ model OidcConfig {
   // reads a missing claim as verified, for IdPs that never send it.
   requireVerifiedEmail Boolean @default(true)  @map("require_verified_email")
   idpVerifiesEmail     Boolean @default(false) @map("idp_verifies_email")
+  // Refuse the sign-in of anyone the group mapping grants nothing to, instead
+  // of handing out the default role (same idea as ldap_config.require_group).
+  requireGroup         Boolean @default(false) @map("require_group")
   // Ordered JSON array of grants: [{ group, tenant, vdc, role }, ...], read top
   // to bottom at login time. Legacy flat objects still read back as entries.
   groupRoleMapping Json     @default("[]") @map("group_role_mapping")
@@ -711,6 +762,12 @@ model Tenant {
   // The provider lets this tenant's admins manage the tenant's own OIDC
   // connection (issue #1289). Off by default.
   oidcSelfService Boolean @default(false) @map("oidc_self_service")
+  // The tenant manages its own service accounts and API tokens (issue #1404),
+  // within its admins' rights; the provider opens it per tenant.
+  apiSelfService Boolean @default(false) @map("api_self_service")
+  // The built-in image catalogue (Ubuntu, Debian...) is shown to this tenant.
+  // The provider turns it off to leave only its own images and the tenant's.
+  builtInCatalog Boolean @default(true) @map("built_in_catalog")
   createdBy   String?  @map("created_by")
   createdAt   DateTime @map("created_at")
   updatedAt   DateTime @map("updated_at")
@@ -1675,6 +1732,26 @@ model ComplianceProfileCheck {
   @@index([profileId])
   @@index([tenantId])
   @@map("compliance_profile_checks")
+}
+
+// A hardening check an administrator decided to live with on one connection:
+// who, why, and until when. While it stands, a failing check reads "accepted"
+// and leaves the hardening score; revoking deletes the row (the audit log
+// keeps the trace).
+model ComplianceRiskAcceptance {
+  id            String     @id
+  tenantId      String     @default("default") @map("tenant_id")
+  connectionId  String     @map("connection_id")
+  connection    Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  checkId       String     @map("check_id")
+  justification String
+  acceptedBy    String     @map("accepted_by")
+  acceptedAt    DateTime   @map("accepted_at")
+  expiresAt     DateTime?  @map("expires_at")
+
+  @@unique([tenantId, connectionId, checkId])
+  @@index([tenantId])
+  @@map("compliance_risk_acceptances")
 }
 
 // Multi-DC Green-IT (Phase A) — provider-managed datacentre catalogue.

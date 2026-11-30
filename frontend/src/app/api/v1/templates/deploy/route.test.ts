@@ -16,6 +16,15 @@ async function runAfters() {
   for (const cb of afterCbs) await cb()
 }
 
+// The API token guard is covered by routeGuard.test.ts and writeContract.test.ts;
+// here it only hands the handler the principal a test sets (roadmap#265).
+const guardPrincipal: { value: any } = { value: undefined }
+vi.mock('@/lib/api-tokens/routeGuard', () => ({
+  withPublicApiGuard: (_id: string, handler: any) => (req: Request, ctx: any) => handler(req, { ...(ctx ?? {}), principal: guardPrincipal.value }),
+}))
+const actingUserMock = vi.fn(async (): Promise<any> => ({ id: 'u1' }))
+vi.mock('@/lib/auth/actingUser', () => ({ getActingUser: () => actingUserMock() }))
+
 const checkPermissionMock = vi.fn<(...args: any[]) => Promise<Response | null>>()
 const getConnectionByIdMock = vi.fn<(id: string) => Promise<any>>()
 const pveFetchMock = vi.fn<(...args: any[]) => Promise<any>>()
@@ -24,24 +33,31 @@ const findCustomImageForTenantMock = vi.fn<(...args: any[]) => Promise<any>>()
 const isProviderImageSlugMock = vi.fn<(...args: any[]) => Promise<boolean>>()
 const findBlueprintForTenantMock = vi.fn<(...args: any[]) => Promise<any>>()
 const getCurrentTenantIdMock = vi.fn<() => Promise<string>>()
+async function sessionTenant(): Promise<string> {
+  const { backgroundTenantId } = await import('@/lib/tenant/background')
+  return backgroundTenantId() ?? getCurrentTenantIdMock()
+}
 
 const deploymentUpdateMock = vi.fn<(...args: any[]) => Promise<any>>()
 const deploymentCreateMock = vi.fn<(...args: any[]) => Promise<any>>()
 const resolveProviderVdcTargetMock = vi.fn<(...args: any[]) => Promise<any>>()
 const requireProviderTenantMock = vi.fn<() => Promise<Response | null>>()
+const blueprintCreateMock = vi.fn(async (..._a: any[]) => ({}))
 
 vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => null) }))
 vi.mock('@/lib/tenant', () => ({
-  getSessionPrisma: async () => ({
+  // Like the real one, the scoped client follows the tenant of the caller, or
+  // the background tenant inside a pipeline run after the response.
+  getSessionPrisma: async () => (await sessionTenant(), {
     customImage: { findUnique: customImageFindUniqueMock },
     deployment: { create: deploymentCreateMock, update: deploymentUpdateMock },
-    blueprint: { create: vi.fn(async () => ({})) },
+    blueprint: { create: blueprintCreateMock },
   }),
-  getCurrentTenantId: () => getCurrentTenantIdMock(),
+  getCurrentTenantId: () => sessionTenant(),
   requireProviderTenant: () => requireProviderTenantMock(),
   DEFAULT_TENANT_ID: 'default',
 }))
-vi.mock('@/lib/rbac', () => ({ checkPermission: checkPermissionMock, PERMISSIONS: { VM_CREATE: 'vm.create', VM_CLONE: 'vm.clone', NODE_MANAGE: 'node.manage' }, buildVmResourceId: (...parts: string[]) => parts.join(':') }))
+vi.mock('@/lib/rbac', () => ({ checkPermission: checkPermissionMock, PERMISSIONS: { VM_CREATE: 'vm.create', VM_CLONE: 'vm.clone', VM_START: 'vm.start', NODE_MANAGE: 'node.manage' }, buildVmResourceId: (...parts: string[]) => parts.join(':') }))
 vi.mock('@/lib/auth/config', () => ({ authOptions: {} }))
 vi.mock('@/lib/schemas', () => ({ deploySchema: { safeParse: (b: any) => ({ success: true, data: b }) } }))
 vi.mock('@/lib/connections/getConnection', () => ({ getConnectionById: getConnectionByIdMock }))
@@ -49,6 +65,11 @@ vi.mock('@/lib/proxmox/client', () => ({ pveFetch: pveFetchMock }))
 const getImageBySlugMock = vi.fn<(...args: any[]) => any>()
 vi.mock('@/lib/templates/cloudImages', () => ({ customImageToCloudImage: vi.fn() }))
 vi.mock('@/lib/templates/catalogStore', () => ({ resolveBuiltInImage: getImageBySlugMock }))
+const isBuiltInCatalogHiddenMock = vi.fn<(tenantId: string) => Promise<boolean>>()
+vi.mock('@/lib/templates/builtInCatalogAccess', () => ({
+  BUILT_IN_CATALOG_HIDDEN: 'The built-in image catalogue is not available to this tenant',
+  isBuiltInCatalogHidden: (tenantId: string) => isBuiltInCatalogHiddenMock(tenantId),
+}))
 vi.mock('@/lib/templates/customImageScope', () => ({
   findCustomImageForTenant: findCustomImageForTenantMock,
   isProviderImageSlug: (...a: any[]) => isProviderImageSlugMock(...a),
@@ -64,7 +85,14 @@ vi.mock('@/lib/templates/catalogGrants', async (io) => {
 })
 const resolveVdcForTenantMock = vi.fn<(...args: any[]) => Promise<any>>()
 const checkVdcQuotaMock = vi.fn<(...args: any[]) => Promise<any>>()
-vi.mock('@/lib/vdc/quota', () => ({ resolveVdcForTenant: resolveVdcForTenantMock, checkVdcQuota: checkVdcQuotaMock }))
+const releaseQuotaMock = vi.fn()
+vi.mock('@/lib/vdc/quota', () => ({
+  resolveVdcForTenant: resolveVdcForTenantMock,
+  checkVdcQuota: checkVdcQuotaMock,
+  // The creation paths reserve what they are admitted for (roadmap#265): same
+  // check, same arguments, plus the VMID and a release handle.
+  checkAndReserveVdcQuota: async (...a: any[]) => ({ ...(await checkVdcQuotaMock(...a.slice(0, 6))), release: releaseQuotaMock }),
+}))
 const getAllowedNetworksForTenantMock = vi.fn<(...args: any[]) => Promise<any>>()
 vi.mock('@/lib/vdc/vnets', async (io) => {
   // The verdict logic is what this file exercises, so it runs for real; only
@@ -136,8 +164,12 @@ beforeEach(async () => {
   getAllowedNetworksForTenantMock.mockReset().mockResolvedValue(null)
   getVdcScopeMock.mockReset().mockResolvedValue(null)
   getImageBySlugMock.mockReset().mockReturnValue(undefined)
+  isBuiltInCatalogHiddenMock.mockReset().mockResolvedValue(false)
   resolveVdcForTenantMock.mockReset().mockResolvedValue(null)
   checkVdcQuotaMock.mockReset().mockResolvedValue({ allowed: true })
+  releaseQuotaMock.mockReset()
+  guardPrincipal.value = undefined
+  actingUserMock.mockReset().mockResolvedValue({ id: 'u1' })
   getCurrentTenantIdMock.mockReset().mockResolvedValue('tenant-1')
   auditMock.mockReset().mockResolvedValue({})
   requireProviderTenantMock.mockReset().mockResolvedValue(null)
@@ -1314,5 +1346,166 @@ describe('POST templates/deploy: firmware, disk bus and HA (#181)', () => {
     await runAfters()
 
     expect(new URLSearchParams(haCalls()[0][2].body).get('state')).toBe('stopped')
+  })
+})
+
+describe('POST templates/deploy: built-in catalogue turned off for the tenant', () => {
+  const vdc = { vdcId: 'vdc-1', poolName: 'pool-a', quota: null }
+
+  it('403: a built-in image is refused through the API, before PVE', async () => {
+    resolveVdcForTenantMock.mockResolvedValue(vdc)
+    getImageBySlugMock.mockReturnValue({ slug: 'ubuntu-22.04', format: 'qcow2', url: 'https://img.test/u.qcow2' })
+    isBuiltInCatalogHiddenMock.mockResolvedValue(true)
+    const POST = await loadPost()
+    const res = await callRoute(POST, { body: baseBody })
+    expect(res.status).toBe(403)
+    expect((await readJson<{ error: string }>(res))?.error).toMatch(/built-in image catalogue/)
+    // The catalogue is the caller's: judged on the caller's tenant.
+    expect(isBuiltInCatalogHiddenMock).toHaveBeenCalledWith('tenant-1')
+    expect(pveFetchMock).not.toHaveBeenCalled()
+  })
+
+  it('a custom image of the tenant is not judged on the catalogue switch', async () => {
+    resolveVdcForTenantMock.mockResolvedValue(vdc)
+    isBuiltInCatalogHiddenMock.mockResolvedValue(true)
+    findCustomImageForTenantMock.mockResolvedValue({
+      tenantId: 'default', slug: 'custom-fortigate', isShared: true, sourceType: 'volume', volumeId: 'nfs:import/fortios.qcow2',
+    })
+    const POST = await loadPost()
+    const res = await callRoute(POST, { body: { ...baseBody, imageSlug: 'custom-fortigate' } })
+    expect((await readJson<{ error: string }>(res))?.error).not.toMatch(/built-in image catalogue/)
+    expect(isBuiltInCatalogHiddenMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST templates/deploy: the vDC quota stays reserved until the pipeline ends (roadmap#265)', () => {
+  it('reserves under the new VMID and releases when the pipeline is over', async () => {
+    stubPveFetchForDeploy()
+    resolveVdcForTenantMock.mockResolvedValue({ poolName: 'pool-a', quota: { maxVms: 5 }, storagePolicies: [] })
+    getVdcScopeMock.mockResolvedValue({ storagesByConnection: new Map([['conn-1', new Set(['local-lvm'])]]), storagePoliciesByConnection: new Map() })
+    getImageBySlugMock.mockReturnValue({ slug: 'ubuntu-22.04', format: 'qcow2', downloadUrl: 'https://img.test/u.qcow2' })
+    const POST = await loadPost()
+    const res = await callRoute(POST, { body: baseBody })
+
+    expect(res.status).toBe(200)
+    expect(checkVdcQuotaMock).toHaveBeenCalled()
+    expect(releaseQuotaMock).not.toHaveBeenCalled()
+    await runAfters()
+    expect(releaseQuotaMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('releases at once when the deployment is refused after the quota check', async () => {
+    getImageBySlugMock.mockReturnValue({ slug: 'ubuntu-22.04', format: 'qcow2', downloadUrl: 'https://img.test/u.qcow2' })
+    resolveVdcForTenantMock.mockResolvedValue({ poolName: 'pool-a', quota: { maxVms: 5 }, storagePolicies: [] })
+    const POST = await loadPost()
+    const res = await callRoute(POST, { body: { ...baseBody, storage: 'not-in-the-vdc' } })
+
+    expect(res.status).toBe(403)
+    expect(releaseQuotaMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('POST templates/deploy: the deployment record never keeps the cloud-init password (roadmap#265)', () => {
+  it('stores the config without the password, the pipeline still gets it', async () => {
+    stubPveFetchForDeploy()
+    resolveVdcForTenantMock.mockResolvedValue({ poolName: 'pool-a', quota: null, storagePolicies: [] })
+    getVdcScopeMock.mockResolvedValue({ storagesByConnection: new Map([['conn-1', new Set(['local-lvm'])]]), storagePoliciesByConnection: new Map() })
+    getImageBySlugMock.mockReturnValue({ slug: 'ubuntu-22.04', format: 'qcow2', downloadUrl: 'https://img.test/u.qcow2' })
+    const res = await callRoute(await loadPost(), { body: { ...baseBody, cloudInit: { ciuser: 'ops', cipassword: 's3cret', ipconfig0: 'ip=dhcp' } } })
+
+    expect(res.status).toBe(200)
+    expect(JSON.stringify(deploymentCreateMock.mock.calls[0][0].data.config)).not.toContain('s3cret')
+    await runAfters()
+    expect(JSON.stringify(deploymentUpdateMock.mock.calls)).not.toContain('s3cret')
+    expect(JSON.stringify(pveFetchMock.mock.calls)).toContain('s3cret')
+  })
+})
+
+describe('POST templates/deploy: a saved blueprint never keeps the cloud-init password (roadmap#265)', () => {
+  it('saves the blueprint without the password the deployment was sent', async () => {
+    stubPveFetchForDeploy()
+    resolveVdcForTenantMock.mockResolvedValue({ poolName: 'pool-a', quota: null, storagePolicies: [] })
+    getVdcScopeMock.mockResolvedValue({ storagesByConnection: new Map([['conn-1', new Set(['local-lvm'])]]), storagePoliciesByConnection: new Map() })
+    getImageBySlugMock.mockReturnValue({ slug: 'ubuntu-22.04', format: 'qcow2', downloadUrl: 'https://img.test/u.qcow2' })
+    const POST = await loadPost()
+    const res = await callRoute(POST, { body: { ...baseBody, saveAsBlueprint: true, blueprintName: 'web', cloudInit: { ciuser: 'ops', cipassword: 's3cret', ipconfig0: 'ip=dhcp' } } })
+
+    expect(res.status).toBe(200)
+    expect(blueprintCreateMock).toHaveBeenCalledTimes(1)
+    expect(blueprintCreateMock.mock.calls[0][0].data.cloudInit).toEqual({ ciuser: 'ops', ipconfig0: 'ip=dhcp' })
+  })
+})
+
+describe('POST templates/deploy: API tokens (roadmap#265)', () => {
+  const token = { kind: 'token', tokenId: 't1', tenantId: 'tenant-1', scopes: ['vms:write'], connectionIds: null }
+  const denyStart = () => checkPermissionMock.mockImplementation(async (permission: string) =>
+    permission === 'vm.start' ? new Response(JSON.stringify({ error: 'Permission denied: vm.start' }), { status: 403 }) : null)
+  const startCalls = () => pveFetchMock.mock.calls.filter(c => String(c[1]).endsWith('/status/start'))
+  function reachPipeline() {
+    stubPveFetchForDeploy()
+    getImageBySlugMock.mockReturnValue({ slug: 'ubuntu-22.04', format: 'qcow2', downloadUrl: 'https://img.test/u.qcow2' })
+    resolveVdcForTenantMock.mockResolvedValue({ poolName: 'pool-a', quota: { maxVms: 5 }, storagePolicies: [] })
+    getVdcScopeMock.mockResolvedValue({ storagesByConnection: new Map([['conn-1', new Set(['local-lvm'])]]), storagePoliciesByConnection: new Map() })
+  }
+
+  it('403 for a token that may not start the VM it would start, before any deployment or quota', async () => {
+    reachPipeline()
+    guardPrincipal.value = token
+    denyStart()
+    const res = await callRoute(await loadPost(), { body: baseBody })
+
+    expect(res.status).toBe(403)
+    expect(checkPermissionMock).toHaveBeenCalledWith('vm.start', 'vm', 'conn-1:pve1:qemu:190')
+    expect(deploymentCreateMock).not.toHaveBeenCalled()
+    expect(checkVdcQuotaMock).not.toHaveBeenCalled()
+  })
+
+  it('a token deploys a stopped VM with vms:write alone: the pipeline never starts it', async () => {
+    reachPipeline()
+    guardPrincipal.value = token
+    denyStart()
+    const res = await callRoute(await loadPost(), { body: { ...baseBody, start: false } })
+
+    expect(res.status).toBe(200)
+    await runAfters()
+    expect(startCalls()).toHaveLength(0)
+    expect(deploymentUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'completed' }) }))
+  })
+
+  it('a session caller still deploys a started VM, with no start check', async () => {
+    reachPipeline()
+    const res = await callRoute(await loadPost(), { body: baseBody })
+
+    expect(res.status).toBe(200)
+    await runAfters()
+    expect(startCalls()).toHaveLength(1)
+    expect(checkPermissionMock).not.toHaveBeenCalledWith('vm.start', expect.anything(), expect.anything())
+  })
+
+  it('400 when a token asks to save a blueprint', async () => {
+    reachPipeline()
+    guardPrincipal.value = token
+    const res = await callRoute(await loadPost(), { body: { ...baseBody, start: false, saveAsBlueprint: true, blueprintName: 'web' } })
+
+    expect(res.status).toBe(400)
+    expect(await readJson<any>(res)).toEqual({ error: 'saveAsBlueprint is not available to API tokens' })
+    expect(deploymentCreateMock).not.toHaveBeenCalled()
+  })
+
+  it('the pipeline keeps the tenant of the request when the token is gone after the response', async () => {
+    reachPipeline()
+    guardPrincipal.value = token
+    const res = await callRoute(await loadPost(), { body: { ...baseBody, start: false } })
+    expect(res.status).toBe(200)
+
+    getCurrentTenantIdMock.mockRejectedValue(new Error('Invalid or expired API token'))
+    await runAfters()
+    expect(deploymentUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'completed' }) }))
+  })
+
+  it('attributes a saved blueprint to the acting user', async () => {
+    reachPipeline()
+    await callRoute(await loadPost(), { body: { ...baseBody, saveAsBlueprint: true, blueprintName: 'web' } })
+    expect(blueprintCreateMock.mock.calls[0][0].data.createdBy).toBe('u1')
   })
 })

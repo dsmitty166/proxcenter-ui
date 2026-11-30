@@ -1,7 +1,6 @@
 // src/app/api/v1/connections/route.ts
 import { NextResponse } from "next/server"
 import { migrationLimitFields } from "@/lib/migration/migration-limits"
-import type { Prisma } from "@prisma/client"
 
 import { getSessionPrisma, getCurrentTenantId, DEFAULT_TENANT_ID } from "@/lib/tenant"
 import { prisma as globalPrisma } from "@/lib/db/prisma"
@@ -155,7 +154,7 @@ export async function GET(req: Request) {
         integrityRegionSizeMiB: true,
         migrationMaxParallel: true,
         migrationMaxPerNode: true,
-        migrationMaxPerSourceHost: true,
+        migrationMaxPerSourceHost: true, migrationSyncIntervalSec: true, migrationCopyRateLimitPerHostMBps: true,
         apiTokenEnc: true,
         sshKeyEnc: true,
         sshPassEnc: true,
@@ -538,7 +537,7 @@ async function handlePost(req: Request) {
           sshUser: true, sshAuthMethod: true, sshUseSudo: true, replicationNetwork: true,
           warmZeroRateLimitMBps: true,
           integrityCheckEnabled: true, integrityRegionCount: true, integrityRegionSizeMiB: true,
-          migrationMaxParallel: true, migrationMaxPerNode: true, migrationMaxPerSourceHost: true,
+          migrationMaxParallel: true, migrationMaxPerNode: true, migrationMaxPerSourceHost: true, migrationSyncIntervalSec: true, migrationCopyRateLimitPerHostMBps: true,
           createdAt: true, updatedAt: true,
         },
       })

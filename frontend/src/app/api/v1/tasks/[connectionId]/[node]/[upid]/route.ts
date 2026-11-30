@@ -197,20 +197,17 @@ function parseMigrationProgress(logs: TaskLogEntry[]): { progress: number; messa
   // import settles, so we track both per-disk size and per-disk completion
   // even when no per-second zfs send -v output is captured to the task log.
   const zfsEstimatedRegex = /(?:full|incremental) send of \S+\/(?:vm|base|subvol)-\d+-(disk-\d+)(?:@\S+)? estimated size is\s+([\d.]+)\s*([KMGT]?)/i
-  const totalEstimatedRegex = /^total estimated size is\s+([\d.]+)\s*([KMGT]?)/i
   const zfsTimeProgressRegex = /^\d{2}:\d{2}:\d{2}\s+([\d.]+)(?:\s*([KMGT]))?\s+\S+\/(?:vm|base|subvol)-\d+-(disk-\d+)/i
   const volumeImportedRegex = /volume\s+'[^']*:(?:vm|base|subvol)-\d+-(disk-\d+)'\s+is\s+'[^']+'\s+on the target/i
   const remoteMigrateStartRegex = /starting (?:remote )?(?:storage )?migration/i
 
-  let lastDiskName = ''
-  let lastTransferTime = 0
   let startTime = 0
 
   for (const entry of logs) {
     const text = entry?.t || ''
 
     // Extraire le timestamp si présent (format: 2026-01-23 15:42:29)
-    const timeMatch = text.match(/^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})/)
+    const timeMatch = /^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})/.exec(text)
 
     if (timeMatch && startTime === 0) {
       startTime = new Date(timeMatch[1]).getTime() / 1000
@@ -224,7 +221,7 @@ function parseMigrationProgress(logs: TaskLogEntry[]): { progress: number; messa
     }
 
     // Progression transfert disque
-    const transferMatch = text.match(transferRegex)
+    const transferMatch = transferRegex.exec(text)
 
     if (transferMatch) {
       const diskName = transferMatch[1]
@@ -254,8 +251,6 @@ function parseMigrationProgress(logs: TaskLogEntry[]): { progress: number; messa
         speed: speed
       })
 
-      lastDiskName = diskName
-      lastTransferTime = timeInSec
       state.phase = 'storage'
       state.currentSpeed = speed
       state.message = `${diskName}: ${formatSize(transferred)} / ${formatSize(total)}`
@@ -263,7 +258,7 @@ function parseMigrationProgress(logs: TaskLogEntry[]): { progress: number; messa
     }
 
     // Disque ready
-    const readyMatch = text.match(diskReadyRegex)
+    const readyMatch = diskReadyRegex.exec(text)
 
     if (readyMatch) {
       const diskName = readyMatch[1]
@@ -297,7 +292,7 @@ function parseMigrationProgress(logs: TaskLogEntry[]): { progress: number; messa
     }
 
     // Progression migration live
-    const liveMatch = text.match(liveProgressRegex)
+    const liveMatch = liveProgressRegex.exec(text)
 
     if (liveMatch) {
       state.phase = 'live'
@@ -310,7 +305,7 @@ function parseMigrationProgress(logs: TaskLogEntry[]): { progress: number; messa
     }
 
     // Vitesse moyenne
-    const avgMatch = text.match(avgSpeedRegex)
+    const avgMatch = avgSpeedRegex.exec(text)
 
     if (avgMatch) {
       state.averageSpeed = parseSize(avgMatch[1], avgMatch[2])
@@ -337,7 +332,7 @@ function parseMigrationProgress(logs: TaskLogEntry[]): { progress: number; messa
 
     // ── Offline cross-cluster (zfs send / storage_migrate) ──
     // Per-disk total size announced before the transfer kicks off.
-    const zfsEstMatch = text.match(zfsEstimatedRegex)
+    const zfsEstMatch = zfsEstimatedRegex.exec(text)
     if (zfsEstMatch) {
       const diskName = zfsEstMatch[1]
       const total = parseSize(zfsEstMatch[2], zfsEstMatch[3] || 'b')
@@ -357,7 +352,7 @@ function parseMigrationProgress(logs: TaskLogEntry[]): { progress: number; messa
 
     // Per-second `zfs send -v` progress lines (rare — PVE doesn't always
     // capture stderr to the task log, but parse them when present).
-    const zfsTimeMatch = text.match(zfsTimeProgressRegex)
+    const zfsTimeMatch = zfsTimeProgressRegex.exec(text)
     if (zfsTimeMatch) {
       const sent = parseSize(zfsTimeMatch[1], zfsTimeMatch[2] || 'b')
       const diskName = zfsTimeMatch[3]
@@ -375,7 +370,7 @@ function parseMigrationProgress(logs: TaskLogEntry[]): { progress: number; messa
     // other storage types we may not, so synthesize a 1-byte total so the
     // disk still contributes to "N of M completed" math (we'd otherwise
     // ignore it because totalBytes=0).
-    const volumeImportedMatch = text.match(volumeImportedRegex)
+    const volumeImportedMatch = volumeImportedRegex.exec(text)
     if (volumeImportedMatch) {
       const diskName = volumeImportedMatch[1]
       const existing = state.disks.get(diskName)
@@ -534,7 +529,7 @@ function parseGenericProgress(logs: TaskLogEntry[]): { progress: number; message
   for (const entry of logs) {
     const text = entry?.t || ''
 
-    const progressMatch = text.match(progressRegex)
+    const progressMatch = progressRegex.exec(text)
 
     if (progressMatch) {
       const pct = Number.parseFloat(progressMatch[1])
@@ -544,20 +539,20 @@ function parseGenericProgress(logs: TaskLogEntry[]): { progress: number; message
       }
     }
 
-    const transferMatch = text.match(transferRegex)
+    const transferMatch = transferRegex.exec(text)
 
     if (transferMatch) {
       message = `Transfer: ${transferMatch[1]} ${transferMatch[2]} / ${transferMatch[3]} ${transferMatch[4]}`
     }
 
-    const speedMatch = text.match(speedRegex)
+    const speedMatch = speedRegex.exec(text)
 
     if (speedMatch) {
       speed = `${speedMatch[1]} ${speedMatch[2]}/s`
     }
 
     // Parse wget-style speed + ETA (e.g., "5% 2.22M 4m16s")
-    const wgetMatch = text.match(wgetProgressRegex)
+    const wgetMatch = wgetProgressRegex.exec(text)
 
     if (wgetMatch) {
       const unitMap: Record<string, string> = { K: 'KiB/s', M: 'MiB/s', G: 'GiB/s' }
@@ -675,7 +670,8 @@ async function taskOutsideVdcScope(
     }
     const refused = await checkTenantGuestScope(principal.tenantId, connection, connectionId, null, node, task.vmid, true)
     // null: inside the vDC (or not a vDC tenant). A 503 (scope unverifiable) is returned as is.
-    if (!refused || refused.status !== 403) return refused
+    // 404 is a guest gone (or another tenant's): its destroy task may be ours.
+    if (!refused || (refused.status !== 403 && refused.status !== 404)) return refused
     return (await startedByCaller(principal, upid)) ? null : outside()
   } catch {
     return NextResponse.json({ error: 'Unable to verify guest vDC scope' }, { status: 503 })
@@ -792,12 +788,20 @@ async function handler(
       return NextResponse.json({ error: `Failed to fetch task status: ${e.message}` }, { status: 500 })
     }
 
+    // ?log=0 (an API client that only waits for the outcome, roadmap#265):
+    // the log of a running or successful task is not read from Proxmox at
+    // all; a failed one still is, for its failure reason. ?summary=1 still
+    // reads it: the in-app action cards show the progress parsed from it.
+    const failed = status?.status === 'stopped' && status?.exitstatus !== 'OK'
+    const readLog = query.get('log') !== '0' || failed
     let logs: TaskLogEntry[] = []
 
-    try {
-      logs = await fetchTaskLog(connection, node, decodedUpid) as TaskLogEntry[]
-    } catch (e: any) {
-      console.warn('Failed to fetch task logs:', e.message)
+    if (readLog) {
+      try {
+        logs = await fetchTaskLog(connection, node, decodedUpid) as TaskLogEntry[]
+      } catch (e: any) {
+        console.warn('Failed to fetch task logs:', e.message)
+      }
     }
 
     const now = Math.floor(Date.now() / 1000)
@@ -872,7 +876,7 @@ async function handler(
 
     // Send at most 5000 log lines to the frontend to avoid huge payloads
     // ?summary=1 (lists that only want the outcome) skips the lines entirely.
-    const MAX_FRONTEND_LOGS = query.get('summary') === '1' ? 0 : 5000
+    const MAX_FRONTEND_LOGS = query.get('summary') === '1' || query.get('log') === '0' ? 0 : 5000
     const totalLogLines = logs.length
     const truncatedLogs = totalLogLines > MAX_FRONTEND_LOGS
       ? logs.slice(totalLogLines - MAX_FRONTEND_LOGS)

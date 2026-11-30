@@ -12,6 +12,7 @@ import { assertVmid, assertNodeName } from "@/lib/ssh/validate"
 import { buildRemoteMigrateEndpoint } from "@/lib/migration/remoteMigrateEndpoint"
 
 import { captureReplicationJobs, type CcmRestorePlan } from '@/lib/migration/ccm-prereqs'
+import { checkMigrationTunnel, tunnelTooOldMessage } from "@/lib/migration/tunnelVersion"
 import { withPublicApiGuard } from '@/lib/api-tokens/routeGuard'
 import { withAudit } from "@/lib/audit/withAudit"
 
@@ -209,6 +210,16 @@ async function handler(
       )
     }
 
+    // A Proxmox VE 9.3 source refuses an older target inside the task: said
+    // here, before PVE locks the guest and opens the tunnel.
+    const tunnel = await checkMigrationTunnel('qemu', { conn: sourceConn, node: safeNode }, { conn: targetConn, node: safeTargetNode })
+    if (tunnel) {
+      return NextResponse.json(
+        { error: tunnelTooOldMessage(tunnel), code: 'TARGET_TUNNEL_TOO_OLD', context: tunnel },
+        { status: 409 },
+      )
+    }
+
     // Resolve the target NODE's address, not the cluster baseUrl, so the
     // migration lands on the user-selected host (issue #282), and pin the
     // node's pveproxy certificate read through the authenticated target API.
@@ -359,7 +370,7 @@ async function handler(
     if (errorMessage.includes('no export formats')) {
       errorMessage = 'Cloud-init drives cannot be migrated. Please remove or reconfigure the cloud-init drive before migration.'
     } else if (errorMessage.includes('permission denied') || errorMessage.includes('401')) {
-      errorMessage = 'Permission denied on target cluster. Please verify the API token has sufficient permissions (VM.Migrate, Datastore.AllocateSpace, etc.)'
+      errorMessage = 'Permission denied on target cluster. Please verify the API token has sufficient permissions (Sys.Incoming on /, VM.Migrate, Datastore.AllocateSpace, etc.)'
     } else if (errorMessage.includes('storage') && errorMessage.includes('not found')) {
       errorMessage = `Target storage not found or not accessible. Verify the storage "${errorMessage}" exists and the API token has access.`
     }

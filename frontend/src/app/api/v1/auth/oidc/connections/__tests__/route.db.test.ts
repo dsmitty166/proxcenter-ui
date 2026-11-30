@@ -14,6 +14,9 @@ const { requireProviderAdminMock, auditMock } = vi.hoisted(() => ({
 
 vi.mock("@/lib/db/prisma", () => ({ prisma: prismaTest }))
 vi.mock("@/lib/tenant/providerGuard", () => ({ requireProviderAdmin: requireProviderAdminMock }))
+// API token guard: pass-through, these tests drive the session path (token
+// paths: service-accounts/serviceAccountRoutes.db.test.ts).
+vi.mock("@/lib/api-tokens/routeGuard", () => ({ withPublicApiGuard: (_entryId: string, handler: any) => handler }))
 vi.mock("@/lib/audit", () => ({ audit: auditMock }))
 vi.mock("@/lib/crypto/secret", () => ({
   encryptSecret: (v: string) => `enc(${v})`,
@@ -83,6 +86,17 @@ describe("provider gate", () => {
   })
 })
 
+describe("rights (#1404)", () => {
+  it("reads with admin.settings.view, writes with admin.settings.identity, both implied by admin.settings", async () => {
+    await getOne(T)
+    expect(requireProviderAdminMock).toHaveBeenLastCalledWith("admin.settings.view")
+    await put(T, body())
+    expect(requireProviderAdminMock).toHaveBeenLastCalledWith("admin.settings.identity")
+    await callRoute(one.DELETE as any, { method: "DELETE", params: { tenantId: T } })
+    expect(requireProviderAdminMock).toHaveBeenLastCalledWith("admin.settings.identity")
+  })
+})
+
 describe("PUT /api/v1/auth/oidc/connections/[tenantId]", () => {
   it("saves the tenant's connection under its tenant id, secret encrypted, domains normalised", async () => {
     const res = await put(T, body())
@@ -92,6 +106,18 @@ describe("PUT /api/v1/auth/oidc/connections/[tenantId]", () => {
     expect(auditMock).toHaveBeenCalledWith(expect.objectContaining({
       resourceType: "oidc_config", resourceId: T, details: expect.objectContaining({ connection: T, clientSecretChanged: true }),
     }))
+  })
+
+  it("saves the mapped group requirement, keeps it when a client omits it, and refuses it without a mapping row", async () => {
+    expect((await put(T, body({ require_group: true }))).status).toBe(200)
+    expect(await prismaTest.oidcConfig.findUniqueOrThrow({ where: { id: T } })).toMatchObject({ requireGroup: true })
+    expect((await (await getOne(T)).json()).data.require_group).toBe(true)
+
+    await put(T, body({ provider_name: "Renamed" }))
+    expect(await prismaTest.oidcConfig.findUniqueOrThrow({ where: { id: T } })).toMatchObject({ providerName: "Renamed", requireGroup: true })
+
+    const refused = await put(T, body({ require_group: true, group_role_mapping: [] }))
+    expect(refused.status).toBe(400)
   })
 
   it("keeps the stored secret when none is typed", async () => {

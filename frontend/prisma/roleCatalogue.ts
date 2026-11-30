@@ -77,9 +77,10 @@ export const ALL_PERMISSIONS: Permission[] = [
   // Operations
   { id: "events.view", name: "events.view", category: "operations", description: "View events and logs" },
   { id: "alerts.view", name: "alerts.view", category: "operations", description: "View alerts" },
-  { id: "alerts.manage", name: "alerts.manage", category: "operations", description: "Manage alerts (acknowledge, resolve)", isDangerous: true },
+  { id: "alerts.manage", name: "alerts.manage", category: "operations", description: "Manage alerts and alert rules (acknowledge, resolve, create, edit, delete)", isDangerous: true },
   { id: "tasks.view", name: "tasks.view", category: "operations", description: "View task center" },
   { id: "reports.view", name: "reports.view", category: "operations", description: "View reports" },
+  { id: "reports.manage", name: "reports.manage", category: "operations", description: "Generate and delete reports, manage report schedules and their recipients", isDangerous: true },
 
   // Storage admin
   { id: "storage.admin", name: "storage.admin", category: "storage", description: "Access Storage Overview and Ceph pages", isDangerous: true },
@@ -98,6 +99,8 @@ export const ALL_PERMISSIONS: Permission[] = [
   { id: "admin.settings.view", name: "admin.settings.view", category: "admin", description: "View provider settings: vDCs, EVPN zones, storage policies (implied by admin.settings)" },
   { id: "admin.tenants.view", name: "admin.tenants.view", category: "admin", description: "View tenants and their members (implied by admin.tenants)" },
   { id: "admin.settings.vdcs", name: "admin.settings.vdcs", category: "admin", description: "Manage vDCs, their GPU quota, storage policies and shared EVPN zones (implied by admin.settings)", isDangerous: true },
+  { id: "admin.apitokens.view", name: "admin.apitokens.view", category: "admin", description: "View API tokens and service accounts, never their secrets (implied by admin.apitokens)" },
+  { id: "admin.settings.identity", name: "admin.settings.identity", category: "admin", description: "Manage the identity provider connection of customer tenants (implied by admin.settings)", isDangerous: true },
 
   // SDN / VNet
   { id: "sdn.vnet.view", name: "sdn.vnet.view", category: "sdn", description: "List and view VNets in own vDCs" },
@@ -144,7 +147,7 @@ export const ROLES: RoleSeed[] = [
       // Restore and PBS snapshot delete were reachable through vm.backup /
       // backup.view before their own keys were enforced.
       "backup.restore", "backup.delete",
-      "events.view", "tasks.view", "alerts.view", "automation.view", "reports.view",
+      "events.view", "tasks.view", "alerts.view", "automation.view", "reports.view", "reports.manage",
     ],
   },
   {
@@ -161,7 +164,7 @@ export const ROLES: RoleSeed[] = [
       // before its own key was enforced.
       "backup.view", "backup.restore", "backup.delete",
       "events.view", "tasks.view", "storage.admin",
-      "alerts.view", "alerts.manage", "automation.view", "automation.manage", "reports.view",
+      "alerts.view", "alerts.manage", "automation.view", "automation.manage", "reports.view", "reports.manage",
     ],
   },
   {
@@ -211,9 +214,11 @@ export const ROLES: RoleSeed[] = [
       "admin.users", "admin.rbac", "admin.settings", "admin.audit",
       // issue #1289: only effective once the provider opens self-service.
       "admin.identity",
+      // issue #1404: only effective once the provider opens API self-service.
+      "admin.apitokens",
       "alerts.view", "alerts.manage",
       "events.view", "tasks.view",
-      "reports.view",
+      "reports.view", "reports.manage",
       "sdn.vnet.view", "sdn.vnet.create", "sdn.vnet.edit", "sdn.vnet.delete", "sdn.vnet.firewall",
     ],
   },
