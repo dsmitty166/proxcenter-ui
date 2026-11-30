@@ -11,4 +11,5 @@ export const UPSTREAM_TESTS_OF_HOOKED_FILES = [
   'src/app/api/v1/auth/ldap/**/*.test.ts',
   'src/app/api/v1/compliance/frameworks/route.test.ts',
   'src/lib/auth/communitySuperAdmin.test.ts',
+  'src/components/TasksFooter*.test.tsx',
 ]

@@ -14,7 +14,15 @@ It is built so that **upstream releases merge in cleanly**: the fork's code live
 | `syslog_forwarding` | Audit log forwarding to syslog / SIEM | Feature switch only. |
 | `compliance` | Compliance page: hardening checks and ISO 27001 / NIST 800-171 / CMMC framework assessments | Feature switch. The PDF report download stays unavailable: it needs upstream's WeasyPrint service. |
 | `cross_cluster_migration` | The Cross-cluster tab of the Migrate dialog: move a VM to another connected Proxmox cluster (Proxmox `remote_migrate`), its preflight checks, and the no-copy handover over shared storage | Feature switch only. Upstream gates it in the dialog alone; the `remote-migrate` routes talk to Proxmox directly. Two orchestrator calls on the way have Community fallbacks: post-migration SSH cleanup falls back to direct SSH (configure SSH on both connections), and the Site Recovery warning in the preflight stays silent. Proxmox's own requirements apply (the target connection's API token is handed to `remote_migrate`; the dialog's preflight reports the rest). |
-
+| `vmware_migration` | Import from VMware ESXi/vCenter, XCP-ng, Hyper-V and Nutanix into Proxmox, cold, live and warm, single and in batches | Feature switch only. The pipelines run in this frontend over SSH; their remote commands fall back to direct SSH when there is no orchestrator. The target nodes need virt-v2v, nbdkit and guestfs-tools (the preflight checks), warm migration needs VDDK. |
+| `multi_tenancy` | Tenants, vDCs, EVPN zones and tenant networks; tenant-scoped users and roles | Feature switch only. |
+| `white_label` | Your logo, name and colours | Feature switch only. |
+| `platform_status` | Settings tab: health and history of the ProxCenter installation itself | Feature switch only. Leave `ORCHESTRATOR_URL` unset (as upstream's Community compose does), or the page reports a missing orchestrator as down. |
+| `ai_insights` | AI assistant and chat, AI readings on the resources page | Feature switch only. Needs your AI provider key (OpenAI, Anthropic) or an Ollama URL in Settings. Chat tools about DRS, change tracking or CVEs answer "not available". |
+| `ai_actions` | The assistant proposes actions (start, stop, snapshot, migrate, add to a backup job, maintenance) that you approve | Feature switch only; with `ai_insights`. "Apply a DRS recommendation" is never proposed: DRS needs the orchestrator. |
+| `green_metrics` | Resources page (energy, CO₂, cost, forecasts, optimisation plan) and the Green Score of each VM | Feature switch, plus a hook for the Green Score card, which upstream gates on the edition. The PDF export stays unavailable: it needs upstream's WeasyPrint service. |
+| `task_center` | Task Center page and the jobs of the taskbar: VMware and other import jobs, with their logs and cancel | Feature switch, plus two hooks: upstream gates the job list on the edition. Rolling updates, DRS, drains and replication jobs never appear (orchestrator). |
+| `api_access` | Public API: scoped service-account tokens for monitoring and automation | Feature switch only. **Off by default**, even in `docker-compose.fork.yml`: upstream sells it as a separate add-on. Add it to `PROXCENTER_FORK_FEATURES` yourself. Tokens can only reach what runs in this frontend. |
 Features are switched on with the `PROXCENTER_FORK_FEATURES` environment variable (comma separated). Unset, the fork behaves exactly like upstream Community. Only the ids above are accepted: everything else Enterprise offers (DRS, alerts and notifications, reports, rolling updates, site recovery, change tracking, CVE scanner, flows, firewall pages, …) needs the closed orchestrator and is ignored if listed.
 
 ### The LDAP implementation
@@ -33,7 +41,7 @@ Features are switched on with the `PROXCENTER_FORK_FEATURES` environment variabl
 docker compose -f docker-compose.community.yml -f docker-compose.fork.yml up -d
 ```
 
-`docker-compose.fork.yml` swaps in the fork's image, built by `fork-image.yml` into this repository's GitHub Container Registry. Set `FORK_IMAGE` in `.env` (e.g. `ghcr.io/<owner, lower-case>/proxcenter-frontend-fork:main`; a private package needs `docker login ghcr.io` with a `read:packages` token on the host). It also sets `PROXCENTER_FORK_FEATURES` (default `ldap,rbac,syslog_forwarding,compliance,cross_cluster_migration`; add `oidc` if you use it).
+`docker-compose.fork.yml` swaps in the fork's image, built by `fork-image.yml` into this repository's GitHub Container Registry. Set `FORK_IMAGE` in `.env` (e.g. `ghcr.io/<owner, lower-case>/proxcenter-frontend-fork:main`; a private package needs `docker login ghcr.io` with a `read:packages` token on the host). It also sets `PROXCENTER_FORK_FEATURES` (default: every feature above except `oidc` and `api_access`; add those if you use them).
 
 ## Hooks in upstream files
 
@@ -48,6 +56,9 @@ Every change to an upstream file is listed here and checked by `frontend/src/for
 | `frontend/src/app/api/v1/auth/ldap/diagnose/route.ts` | same, on the lookup call | Settings user-lookup diagnostic |
 | `frontend/src/app/api/v1/compliance/frameworks/route.ts` | skip `requireEnterprise()` when `compliance` is on | That route is gated on the edition, not the feature |
 | `frontend/src/lib/auth/communitySuperAdmin.ts` | `isCommunityDeployment` false when `rbac` is on | No blanket super-admin once roles exist |
+| `frontend/src/app/(dashboard)/operations/task-center/page.jsx` | `isEnterprise` through `forkEnterprise(…, 'task_center')` | The page gates its job list on the edition |
+| `frontend/src/components/TasksFooter.tsx` | same | The taskbar shows the same jobs |
+| `frontend/src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx` | Green Score card: `isEnterprise \|\| hasFeature(Features.GREEN_METRICS)` | The card is gated on the edition |
 | `frontend/package.json`, `package-lock.json` | `ldapts` dependency | The LDAP client |
 
 Everything else is new files: `frontend/src/fork/**`, `frontend/vitest.fork.config.mts`, `fork/test-ldap-server/`, `docker-compose.fork.yml`, `.github/workflows/fork-*.yml`, this file.
@@ -73,7 +84,10 @@ Before merging a sync PR, **Fork CI must be green**. A clean git merge does not 
 - `hooks.test.ts`: every hook is still in place, every upstream file that calls the orchestrator's LDAP endpoints goes through the hook, and every hooked file keeps its upstream tests in the fork run;
 - `gates.test.ts`, `ldap-flow.test.ts`: the hooks still change the behaviour, through upstream's own code;
 - `features.test.ts`: every switchable id is still an upstream feature id;
-- `crossCluster.test.ts`: cross-cluster migration is still gated on the feature (never on the edition) and its orchestrator calls still fall back.
+- `crossCluster.test.ts`: cross-cluster migration is still gated on the feature (never on the edition) and its orchestrator calls still fall back;
+- `switches.test.ts`: the other switch-only features have no edition gate and no orchestrator call without a fallback, and the compose default is every feature but `oidc` and `api_access`.
+
+Upstream has no test of the Task Center page or of `InventoryDetails.tsx`; their hooks name a fork test instead (`coveredBy` in `HOOKS`), `license.test.ts`, which tests `forkEnterprise` and the Green Score condition.
 
 Resolving a conflict by hand:
 

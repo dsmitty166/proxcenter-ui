@@ -10,7 +10,9 @@ import { UPSTREAM_TESTS_OF_HOOKED_FILES } from "../testing/upstreamTests"
 const SRC = path.resolve(import.meta.dirname, "..", "..")
 const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), "utf8")
 
-export const HOOKS: Array<{ file: string; must: RegExp[]; why: string }> = [
+// `coveredBy`: for a hooked file upstream ships no test of, the fork test that
+// exercises the hook's logic instead.
+export const HOOKS: Array<{ file: string; must: RegExp[]; why: string; coveredBy?: string }> = [
   {
     file: "lib/license/features.ts",
     must: [/import \{ forkGrants \} from '@\/fork\/features'/, /export function effectiveHasFeature\([\s\S]*?\): boolean \{\s*if \(forkGrants\(status as any, id\)\) return true/],
@@ -46,6 +48,23 @@ export const HOOKS: Array<{ file: string; must: RegExp[]; why: string }> = [
     must: [/export function isCommunityDeployment\(license: ServerLicense\): boolean \{[\s\S]{0,200}if \(forkGrants\(null, "rbac"\)\) return false/],
     why: "no blanket super-admin once roles exist",
   },
+  {
+    file: "app/(dashboard)/operations/task-center/page.jsx",
+    must: [/import \{ forkEnterprise \} from '@\/fork\/license'/, /const \{ isEnterprise \} = forkEnterprise\(useLicense\(\), 'task_center'\)/],
+    why: "the Task Center lists and acts on jobs when task_center is switched on",
+    coveredBy: "src/fork/license.test.ts",
+  },
+  {
+    file: "components/TasksFooter.tsx",
+    must: [/import \{ forkEnterprise \} from '@\/fork\/license'/, /const \{ isEnterprise \} = forkEnterprise\(useLicense\(\), 'task_center'\)/],
+    why: "the taskbar shows the same jobs as the Task Center",
+  },
+  {
+    file: "app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx",
+    must: [/\{\(isEnterprise \|\| hasFeature\(Features\.GREEN_METRICS\)\) && !data\.isTemplate/],
+    why: "the VM Green Score card shows when green_metrics is switched on",
+    coveredBy: "src/fork/license.test.ts",
+  },
 ]
 
 describe("fork hooks are in place", () => {
@@ -72,8 +91,12 @@ describe("fork hooks are in place", () => {
   })
 
   it("every hooked file keeps its upstream tests in the fork run", () => {
-    for (const { file } of HOOKS) {
-      const base = file.replace(/\.ts$/, "")
+    for (const { file, coveredBy } of HOOKS) {
+      if (coveredBy) {
+        expect(fs.existsSync(path.join(SRC, "..", coveredBy)), `${file}: ${coveredBy} is missing`).toBe(true)
+        continue
+      }
+      const base = file.replace(/\.(ts|tsx|jsx)$/, "")
       const covered = UPSTREAM_TESTS_OF_HOOKED_FILES.some(g => {
         const glob = g.replace(/^src\//, "")
         if (glob.startsWith(`${base}.`)) return true // sibling test, e.g. ldap.test.ts

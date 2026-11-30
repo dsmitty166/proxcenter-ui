@@ -46,6 +46,7 @@ import StopTaskConfirmDialog from '@/components/tasks/StopTaskConfirmDialog'
 import { StatusChip, TypeChip } from '@/components/tasks/JobChips'
 import { useStopTask } from '@/hooks/useStopTask'
 import { useRBAC } from '@/contexts/RBACContext'
+import { forkEnterprise } from '@/fork/license' // FORK: see FORK.md
 
 /* --------------------------------
    Helpers
@@ -113,7 +114,7 @@ function ProgressCell({ value, status }) {
 
 export default function JobsPage() {
   const t = useTranslations()
-  const { isEnterprise } = useLicense()
+  const { isEnterprise } = forkEnterprise(useLicense(), 'task_center') // FORK: see FORK.md
   const [q, setQ] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')

@@ -63,6 +63,7 @@ import MoveTaskProgress from '@/components/tasks/MoveTaskProgress'
 import StopTaskConfirmDialog from '@/components/tasks/StopTaskConfirmDialog'
 import { useStopTask, type StopTaskTarget } from '@/hooks/useStopTask'
 import { useRBAC } from '@/contexts/RBACContext'
+import { forkEnterprise } from '@/fork/license' // FORK: see FORK.md
 import {
   TASKBAR_HEADER_HEIGHT,
   TASKBAR_MIN_PANEL_HEIGHT,
@@ -267,7 +268,7 @@ export default function TasksFooter({
   // own faster refresh while it is open (and shares this SWR cache key).
   // useRefreshInterval scales it with the user's global setting and returns 0
   // on a hidden tab.
-  const { isEnterprise } = useLicense()
+  const { isEnterprise } = forkEnterprise(useLicense(), 'task_center') // FORK: see FORK.md
   const jobsRefreshInterval = useRefreshInterval(60000)
   const { data: jobsResp, mutate: mutateJobs } = useJobs(isEnterprise, jobsRefreshInterval)
 

@@ -21,11 +21,28 @@ const alias = {
   '@views': path.resolve(import.meta.dirname, 'src/views'),
 }
 
+const include = ['src/fork/**/*.test.ts', ...UPSTREAM_TESTS_OF_HOOKED_FILES]
+
+// Same split as upstream's vitest.config.ts: component tests (.tsx) run in
+// jsdom with upstream's setup file, everything else in node.
 export default defineConfig({
   resolve: { alias },
   test: {
-    name: 'fork',
-    environment: 'node',
-    include: ['src/fork/**/*.test.ts', ...UPSTREAM_TESTS_OF_HOOKED_FILES],
+    projects: [
+      {
+        resolve: { alias },
+        test: { name: 'fork', environment: 'node', include: include.filter(g => !g.endsWith('.tsx')) },
+      },
+      {
+        resolve: { alias },
+        test: {
+          name: 'fork-jsdom',
+          environment: 'jsdom',
+          include: include.filter(g => g.endsWith('.tsx')),
+          setupFiles: ['./src/__tests__/setup/jsdom-setup.ts'],
+          testTimeout: 20_000,
+        },
+      },
+    ],
   },
 })
