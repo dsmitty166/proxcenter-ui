@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useTranslations, useLocale } from 'next-intl'
 import { getDateLocale } from '@/lib/i18n/date'
 
@@ -23,19 +24,25 @@ import {
   ThemeProvider,
   useTheme
 } from '@mui/material'
+import type { ThemeOptions } from '@mui/material/styles'
 import { DataGrid, GridColDef } from '@mui/x-data-grid'
 
 import { useTaskEvents } from '@/hooks/useTaskEvents'
-import { useProxCenterTasks, type PCTask } from '@/contexts/ProxCenterTasksContext'
+import { SettingsContext } from '@core/contexts/settingsContext'
+import { getThemeTokens } from '@configs/globalThemeTokens'
+import { alwaysDarkSurface } from '@/lib/theme/globalThemePalette'
+import { useProxCenterTasks } from '@/contexts/ProxCenterTasksContext'
 import { useSharedTasks } from '@/hooks/useSharedTasks'
 import { useJobs } from '@/hooks/useJobs'
 import { useRefreshInterval } from '@/hooks/useRefreshInterval'
 import { useLicense } from '@/contexts/LicenseContext'
 import { type MergedPCTask } from '@/lib/tasks/mergeSharedTasks'
+import { OPEN_TASK_VIEWER_EVENT, type TaskViewerRequest } from '@/lib/tasks/taskViewer'
+import { migrationStepText } from '@/lib/tasks/activeMigrations'
 import { mergeTaskbarRows } from '@/lib/tasks/orchestratorTaskRows'
 import { formatTaskDuration } from '@/lib/tasks/archive'
 import TaskDetailDialog from './TaskDetailDialog'
-import SharedTaskDetailDialog from '@/components/SharedTaskDetailDialog'
+import { migrationFromTaskCenterJob, openMigration } from '@/lib/migration/migrationJobOpen'
 import JobDetailDialog from '@/components/tasks/JobDetailDialog'
 import {
   PVE_TASK_STOP_PERMISSION,
@@ -45,6 +52,7 @@ import {
   runPveTaskStop
 } from '@/lib/tasks/jobActions'
 import StopTaskButton from '@/components/tasks/StopTaskButton'
+import { triggerUrlDownload } from '@/components/compliance/frameworksTab.helpers'
 import ActiveBulkBatchChips from '@/components/tasks/ActiveBulkBatchChips'
 import TaskLogButton from '@/components/tasks/TaskLogButton'
 import FailureReasonText from '@/components/tasks/FailureReasonText'
@@ -181,8 +189,14 @@ function pcTaskIcon(task: MergedPCTask): string {
   if (task.icon) return task.icon
   if (task.type === 'upload') return 'ri-upload-2-line'
   if (task.type === 'download') return 'ri-download-2-line'
+  if (task.type === 'report') return 'ri-file-pdf-2-line'
 
   return 'ri-settings-3-line'
+}
+
+/** A finished background report: its row offers the PDF. */
+function reportDownloadUrl(task: MergedPCTask): string | null {
+  return task.type === 'report' && task.status === 'done' && task.downloadUrl ? task.downloadUrl : null
 }
 
 function pcTaskStatusLabel(task: MergedPCTask, t: (key: string) => string): string {
@@ -213,6 +227,8 @@ export default function TasksFooter({
   maxHeight = 250
 }: TasksFooterProps) {
   const theme = useTheme()
+  // Read without useSettings: the taskbar also renders outside a SettingsProvider
+  const globalThemeId = useContext(SettingsContext)?.settings.globalTheme
   const t = useTranslations()
   const locale = useLocale()
   const dateLocale = getDateLocale(locale)
@@ -233,7 +249,12 @@ export default function TasksFooter({
   const [activeTab, setActiveTab] = useState<'proxmox' | 'proxcenter'>('proxmox')
 
   // ProxCenter tasks
-  const { tasks: pcTasks, clearDone: clearPCDone, restoreTask, cancelTask } = useProxCenterTasks()
+  const { tasks: pcTasks, clearDone: clearPCDone, restoreTask, cancelTask, updateTask: updatePcTask } = useProxCenterTasks()
+  // A report downloaded from its row leaves the notification bell too.
+  const downloadReportRow = (task: MergedPCTask, url: string) => {
+    triggerUrlDownload(url)
+    updatePcTask(task.id, { dismissed: true })
+  }
   const { data: sharedResp, mutate: mutateSharedTasks } = useSharedTasks()
 
   // Task Center jobs (rolling updates, DRS, replication, Site Recovery) belong
@@ -267,7 +288,8 @@ export default function TasksFooter({
 
   const openJobDetail = (task: MergedPCTask) => {
     const job = task.jobId ? jobsById.get(task.jobId) : null
-    if (!job) return
+    // A migration opens its migrate dialog on the single click already.
+    if (!job || job.type === 'migration') return
 
     setJobActionError(null)
     setDetailJob(job)
@@ -286,7 +308,6 @@ export default function TasksFooter({
     const fresh = (refreshed as any)?.data?.find((j: any) => j.id === job.id)
     if (fresh) setDetailJob(fresh)
   }
-  const [detailJobId, setDetailJobId] = useState<string | null>(null)
   const pcRunningCount = mergedPcTasks.filter(t => t.status === 'running').length
 
   // SWR hook for task events
@@ -299,6 +320,19 @@ export default function TasksFooter({
   const hasPermission = (permission: string) => rbac?.hasPermission?.(permission) ?? false
   const stop = useStopTask(async () => {
     await Promise.all([mutateTasks(), mutateJobs(), mutateSharedTasks()])
+  })
+
+  /** The detail of a row, the step of a shared migration read as the running-tasks menu reads it. */
+  const pcTaskDetail = (task: MergedPCTask) => (task.migrationStep ? migrationStepText(k => t(k as any), task.migrationStep) : task.detail) || undefined
+
+  /**
+   * What the stop confirmation of a migration offers: its type (a warm run can
+   * have its copy removed) and its VMID on the target, from the Task Center
+   * row when there is one, from the shared row otherwise.
+   */
+  const migrationStopChoice = (metadata: any, task: MergedPCTask) => ({
+    migrationType: metadata?.migrationType ?? task.migrationType ?? null,
+    targetVmid: metadata?.targetVmid ?? task.targetVmid ?? null,
   })
 
   /**
@@ -318,9 +352,10 @@ export default function TasksFooter({
 
       return {
         id: task.id,
-        run: () => runJobAction(job, 'cancel'),
+        run: opts => runJobAction(job, 'cancel', opts),
         body: job.type === 'migration' ? t('tasks.shared.cancelConfirmStop') : t('tasks.stop.confirmBodyJob'),
         warning: job.type === 'migration' ? t('tasks.shared.cancelConfirmLeftovers') : undefined,
+        ...(job.type === 'migration' ? { migration: migrationStopChoice(job.metadata, task) } : {}),
       }
     }
 
@@ -344,9 +379,10 @@ export default function TasksFooter({
 
       return {
         id: task.id,
-        run: () => runJobAction(migration, 'cancel'),
+        run: opts => runJobAction(migration, 'cancel', opts),
         body: t('tasks.shared.cancelConfirmStop'),
         warning: t('tasks.shared.cancelConfirmLeftovers'),
+        migration: migrationStopChoice(null, task),
       }
     }
 
@@ -426,16 +462,38 @@ export default function TasksFooter({
     [mergedPcTasks, query]
   )
 
+  // A migration row opens the dialog the run was started from, wherever the
+  // operator is (lib/migration/migrationJobOpen): the migrate dialog of a
+  // single run, the follow-up of its batch for a bulk one. The shared row
+  // carries its source and batch; a row of this tab is looked up there.
+  const router = useRouter()
+  const openMigrationRow = (task: MergedPCTask) => {
+    const jobId = task.jobId ?? task.id.replace(/^migration-/, '')
+    const known = (sharedResp?.data ?? []).find(st => st.id === jobId)
+    const listed = migrationFromTaskCenterJob(jobsById.get(jobId))
+    openMigration(
+      {
+        id: jobId,
+        sourceConnectionId: task.sourceConnectionId ?? known?.sourceConnectionId ?? listed?.sourceConnectionId,
+        batchId: task.batchId ?? known?.batchId ?? listed?.batchId,
+      },
+      { restore: restoreTask, navigate: url => router.push(url) },
+    )
+  }
+
+  // The Task Center lists migrations too, under the same id: those rows are
+  // migrations first, whatever path brought them into the bar.
+  const isMigrationRow = (task: MergedPCTask) =>
+    task.shared || task.id.startsWith('migration-') || (!!task.jobId && jobsById.get(task.jobId)?.type === 'migration')
+
   const clickPcTask = (task: MergedPCTask) => {
+    const reportUrl = reportDownloadUrl(task)
+    if (reportUrl) return downloadReportRow(task, reportUrl)
+    if (isMigrationRow(task)) return openMigrationRow(task)
     // A row backed by a Task Center job opens its dialog on double-click, like
-    // the Proxmox tab: nothing to do on a single click. The others keep their
-    // own behaviour.
+    // the Proxmox tab: nothing to do on a single click.
     if (task.jobId && jobsById.has(task.jobId)) return
-    if (task.shared) return void setDetailJobId(task.jobId ?? task.id.replace(/^migration-/, ''))
-    // The migrate dialog that owns this row only exists on the inventory page.
-    // Anywhere else nothing reopens it, so show the job's detail, which carries
-    // the same cutover and cancel controls.
-    if (!restoreTask(task.id) && task.id.startsWith('migration-')) setDetailJobId(task.id.replace(/^migration-/, ''))
+    restoreTask(task.id)
   }
 
   // State - initialize with defaults, then hydrate from localStorage
@@ -566,6 +624,37 @@ export default function TasksFooter({
     }
   }, [hidden, isHydrated])
 
+  // A dialog that just started a task asks for its viewer (#1392): the task is
+  // shown as running straight away, the viewer then polls its real state.
+  useEffect(() => {
+    const onOpenTask = (e: Event) => {
+      const req = (e as CustomEvent<TaskViewerRequest>).detail
+      if (!req?.upid) return
+      setSelectedTask({
+        id: req.upid,
+        upid: req.upid,
+        type: req.type,
+        status: 'running',
+        startTime: new Date().toISOString(),
+        endTime: null,
+        duration: '',
+        durationSec: null,
+        node: req.node,
+        user: req.user,
+        description: req.description,
+        entity: req.entity,
+        entityName: null,
+        connectionId: req.connectionId,
+        connectionName: '',
+      })
+      setDialogOpen(true)
+    }
+
+    window.addEventListener(OPEN_TASK_VIEWER_EVENT, onOpenTask)
+
+    return () => window.removeEventListener(OPEN_TASK_VIEWER_EVENT, onOpenTask)
+  }, [])
+
   // Handlers
   const handleToggleExpand = () => {
     setExpanded(prev => !prev)
@@ -611,15 +700,19 @@ export default function TasksFooter({
 
   // Always-dark theme for the taskbar (must stay dark even in light mode)
   // Inherit typography from the current theme so fonts match the rest of the app
+  const bar = useMemo(() => alwaysDarkSurface(getThemeTokens(globalThemeId)), [globalThemeId])
+
   const darkTaskbarTheme = useMemo(() => createTheme({
     palette: {
       mode: 'dark',
-      background: { paper: '#1e1e2d', default: '#151521' },
-      text: { primary: 'rgba(231,227,252,0.9)', secondary: 'rgba(231,227,252,0.7)' },
-      divider: 'rgba(231,227,252,0.12)',
-    },
+      background: { paper: bar.solid, default: bar.solidBg },
+      text: { primary: bar.ink(0.9), secondary: bar.ink(0.7) },
+      divider: bar.ink(0.12),
+      // The data grid paints its rows from this colour: transparent on a glass bar
+      ...(bar.backdrop && { DataGrid: { bg: 'transparent' } }),
+    } as ThemeOptions['palette'],
     typography: theme.typography,
-  }), [theme.typography])
+  }), [theme.typography, bar])
 
   // Columns
   const columns: GridColDef[] = [
@@ -862,10 +955,11 @@ export default function TasksFooter({
           right: 0,
           zIndex: 1200, // Above sidebar (1100)
           borderRadius: 0,
-          borderTop: '1px solid #2a2a3c',
-          bgcolor: '#1e1e2d',
+          borderTop: `1px solid ${bar.line}`,
+          bgcolor: bar.paper,
+          backdropFilter: bar.backdrop,
           backgroundImage: 'none',
-          color: 'rgba(231,227,252,0.9)',
+          color: bar.ink(0.9),
           colorScheme: 'dark',
         }}
       >
@@ -917,9 +1011,9 @@ export default function TasksFooter({
             px: 2,
             py: 0.75,
             cursor: 'pointer',
-            bgcolor: '#151521',
+            bgcolor: bar.bg,
             borderBottom: expanded ? '1px solid' : 'none',
-            borderColor: 'rgba(231,227,252,0.12)',
+            borderColor: bar.ink(0.12),
             '&:hover': {
               bgcolor: '#1a1a2e'
             }
@@ -931,12 +1025,12 @@ export default function TasksFooter({
               style={{ fontSize: 18, opacity: 0.7 }}
             />
             {/* Tab toggle */}
-            <Box sx={{ display: 'flex', gap: 0, borderRadius: 1, overflow: 'hidden', border: '1px solid rgba(231,227,252,0.15)' }}>
+            <Box sx={{ display: 'flex', gap: 0, borderRadius: 1, overflow: 'hidden', border: `1px solid ${bar.ink(0.15)}` }}>
               <Box
                 onClick={(e) => { e.stopPropagation(); setActiveTab('proxmox') }}
                 sx={{
                   px: 1.25, py: 0.25, cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600,
-                  bgcolor: activeTab === 'proxmox' ? 'rgba(231,227,252,0.12)' : 'transparent',
+                  bgcolor: activeTab === 'proxmox' ? bar.ink(0.12) : 'transparent',
                   opacity: activeTab === 'proxmox' ? 1 : 0.5,
                   '&:hover': { opacity: 1 },
                   display: 'flex', alignItems: 'center', gap: 0.5,
@@ -949,11 +1043,11 @@ export default function TasksFooter({
                 onClick={(e) => { e.stopPropagation(); setActiveTab('proxcenter') }}
                 sx={{
                   px: 1.25, py: 0.25, cursor: 'pointer', fontSize: '0.75rem', fontWeight: 600,
-                  bgcolor: activeTab === 'proxcenter' ? 'rgba(231,227,252,0.12)' : 'transparent',
+                  bgcolor: activeTab === 'proxcenter' ? bar.ink(0.12) : 'transparent',
                   opacity: activeTab === 'proxcenter' ? 1 : 0.5,
                   '&:hover': { opacity: 1 },
                   display: 'flex', alignItems: 'center', gap: 0.5,
-                  borderLeft: '1px solid rgba(231,227,252,0.15)',
+                  borderLeft: `1px solid ${bar.ink(0.15)}`,
                 }}
               >
                 <img src="/images/proxcenter-logo-dark.svg" alt="" style={{ height: 14, width: 'auto' }} />
@@ -1009,9 +1103,9 @@ export default function TasksFooter({
                 fontSize: '0.75rem',
                 color: 'inherit',
                 borderRadius: 1,
-                border: '1px solid rgba(231,227,252,0.15)',
-                bgcolor: 'rgba(231,227,252,0.04)',
-                '&.Mui-focused': { borderColor: 'rgba(231,227,252,0.4)' },
+                border: `1px solid ${bar.ink(0.15)}`,
+                bgcolor: bar.ink(0.04),
+                '&.Mui-focused': { borderColor: bar.ink(0.4) },
               }}
             />
             {activeTab === 'proxmox' && (
@@ -1111,7 +1205,7 @@ export default function TasksFooter({
         <Collapse in={expanded}>
           {/* ProxCenter tasks tab */}
           {activeTab === 'proxcenter' && (
-            <Box sx={{ height: panelHeight, overflow: 'auto', bgcolor: '#1e1e2d' }}>
+            <Box sx={{ height: panelHeight, overflow: 'auto', bgcolor: bar.panel }}>
               {mergedPcTasks.length === 0 ? (
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', opacity: 0.4 }}>
                   <Typography variant="body2">No ProxCenter tasks</Typography>
@@ -1127,10 +1221,10 @@ export default function TasksFooter({
                         // Same row height as the compact DataGrid of the
                         // Proxmox tab (36px), so both tabs read as one list.
                         px: 2, py: 0, minHeight: 36,
-                        borderBottom: '1px solid rgba(231,227,252,0.08)',
+                        borderBottom: `1px solid ${bar.ink(0.08)}`,
                         display: 'flex', alignItems: 'center', gap: 2,
                         cursor: 'pointer',
-                        '&:hover': { bgcolor: 'rgba(231,227,252,0.06)' },
+                        '&:hover': { bgcolor: bar.ink(0.06) },
                       }}
                     >
                       {/* Icon */}
@@ -1141,9 +1235,9 @@ export default function TasksFooter({
                         <Typography variant="caption" sx={{ fontWeight: 600, flexShrink: 0, maxWidth: '45%' }} noWrap>
                           {task.label}
                         </Typography>
-                        {task.detail && (
+                        {pcTaskDetail(task) && (
                           <Typography variant="caption" sx={{ opacity: 0.5, fontSize: '0.65rem', flex: 1, minWidth: 0 }} noWrap>
-                            {task.detail}
+                            {pcTaskDetail(task)}
                           </Typography>
                         )}
                         {task.shared && task.readOnly && task.startedByName && (
@@ -1184,6 +1278,21 @@ export default function TasksFooter({
                           do, so the status chips stay aligned in the column. */}
                       <Box sx={{ width: 30, flexShrink: 0, display: 'flex', justifyContent: 'flex-end' }}>
                         {(() => {
+                          const reportUrl = reportDownloadUrl(task)
+                          if (reportUrl) {
+                            return (
+                              <Tooltip title={t('compliance.frameworks.reportDownload')}>
+                                <IconButton
+                                  size="small"
+                                  aria-label={t('compliance.frameworks.reportDownload')}
+                                  onClick={event => { event.stopPropagation(); downloadReportRow(task, reportUrl) }}
+                                  sx={{ color: 'primary.main' }}
+                                >
+                                  <i className="ri-download-2-line" style={{ fontSize: 16 }} />
+                                </IconButton>
+                              </Tooltip>
+                            )
+                          }
                           const target = stopTargetForPcTask(task)
                           if (!target) return null
 
@@ -1208,7 +1317,7 @@ export default function TasksFooter({
             </Box>
           )}
           {/* Proxmox tasks tab */}
-          <Box sx={{ height: panelHeight, display: activeTab === 'proxmox' ? 'block' : 'none', bgcolor: '#1e1e2d' }}>
+          <Box sx={{ height: panelHeight, display: activeTab === 'proxmox' ? 'block' : 'none', bgcolor: bar.panel }}>
             {loading ? (
               <Box sx={{ p: 2 }}>
                 {[...new Array(5)].map((_, i) => (
@@ -1232,11 +1341,11 @@ return ''
                 }}
                 sx={{
                   border: 'none',
-                  '--DataGrid-rowBorderColor': 'rgba(231,227,252,0.08)',
-                  '--DataGrid-containerBackground': '#1e1e2d',
+                  '--DataGrid-rowBorderColor': bar.ink(0.08),
+                  '--DataGrid-containerBackground': bar.panel,
                   '& .MuiDataGrid-columnHeaders': {
-                    bgcolor: '#151521',
-                    borderBottom: '1px solid rgba(231,227,252,0.08)',
+                    bgcolor: bar.bg,
+                    borderBottom: `1px solid ${bar.ink(0.08)}`,
                     minHeight: '36px !important',
                     maxHeight: '36px !important',
                   },
@@ -1256,7 +1365,7 @@ return ''
                   '& .MuiDataGrid-cell': {
                     py: 0.5,
                     borderTop: 'none',
-                    borderBottom: '1px solid rgba(231,227,252,0.08)',
+                    borderBottom: `1px solid ${bar.ink(0.08)}`,
                   },
                   '& .MuiDataGrid-filler > div': {
                     borderTop: 'none',
@@ -1300,6 +1409,7 @@ return ''
       busy={stop.busy}
       body={stop.target?.body}
       warning={stop.target?.warning}
+      migration={stop.target?.migration}
       onKeep={stop.dismiss}
       onConfirm={stop.confirm}
     />
@@ -1312,7 +1422,6 @@ return ''
     />
 
     {/* Shared Task Detail Dialog - outside dark ThemeProvider so it follows user theme */}
-    <SharedTaskDetailDialog jobId={detailJobId} onClose={() => setDetailJobId(null)} />
     <JobDetailDialog
       open={!!detailJob}
       job={detailJob}

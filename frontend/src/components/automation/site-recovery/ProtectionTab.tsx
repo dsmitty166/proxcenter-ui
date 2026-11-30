@@ -176,12 +176,14 @@ const BandwidthSparkline = ({ data, size = 'small' }: { data: ThroughputPoint[];
   )
 }
 
-const JobCard = ({ job, onClick, onEdit, vmNameMap, throughputHistory, t }: { job: ReplicationJob; onClick: () => void; onEdit: () => void; vmNameMap?: Record<number, string>; throughputHistory?: ThroughputPoint[]; t: any }) => {
+const JobCard = ({ job, onClick, onEdit, onDelete, vmNameMap, throughputHistory, t }: { job: ReplicationJob; onClick: () => void; onEdit: () => void; onDelete: () => void; vmNameMap?: Record<number, string>; throughputHistory?: ThroughputPoint[]; t: any }) => {
   const theme = useTheme()
   const progress = job.progress_percent || 0
   const isError = job.status === 'error'
   const isSyncing = job.status === 'syncing'
   const isFailedOver = job.status === 'failed_over'
+  // Its connection was deleted (ui#1394): the job can only be deleted.
+  const isOrphan = !!job.missing_connections?.length
   const rpoActual = computeRpoActual(job.last_sync)
   const rpoOk = rpoActual != null && rpoActual <= job.rpo_target
 
@@ -314,10 +316,11 @@ const JobCard = ({ job, onClick, onEdit, vmNameMap, throughputHistory, t }: { jo
             </Box>
           )}
 
-          {/* Status + retry indicator */}
-          <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.25 }}>
+          {/* Status + retry indicator, side by side so the card keeps one line.
+              No retry on an orphan: it can never run again. */}
+          <Box sx={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 0.5 }}>
             <StatusChip status={job.status} t={t} />
-            {job.status === 'error' && job.next_retry_at && (job.retry_count || 0) < 3 && (
+            {!isOrphan && job.status === 'error' && job.next_retry_at && (job.retry_count || 0) < 3 && (
               <Tooltip title={t('siteRecovery.protection.retryTooltip', { count: job.retry_count, max: 3, at: new Date(job.next_retry_at).toLocaleString() })} arrow>
                 <Chip
                   size='small'
@@ -330,8 +333,20 @@ const JobCard = ({ job, onClick, onEdit, vmNameMap, throughputHistory, t }: { jo
             )}
           </Box>
 
-          {/* Edit (does not open the drawer) */}
-          <Tooltip title={isFailedOver ? t('siteRecovery.jobs.failedOverTooltip') : t('common.edit')} arrow>
+          {/* Edit (does not open the drawer). An orphan has nothing to edit:
+              Delete, its only action, takes the slot and keeps the columns aligned. */}
+          {isOrphan ? (
+            <Tooltip title={t('common.delete')} arrow>
+              <IconButton
+                size='small'
+                aria-label={t('common.delete')}
+                onClick={e => { e.stopPropagation(); onDelete() }}
+                sx={{ p: 0.5, color: 'text.secondary', '&:hover': { color: 'error.main' } }}
+              >
+                <i className='ri-delete-bin-line' style={{ fontSize: 16 }} />
+              </IconButton>
+            </Tooltip>
+          ) : <Tooltip title={isFailedOver ? t('siteRecovery.jobs.failedOverTooltip') : t('common.edit')} arrow>
             <span>
               <IconButton
                 size='small'
@@ -343,7 +358,7 @@ const JobCard = ({ job, onClick, onEdit, vmNameMap, throughputHistory, t }: { jo
                 <i className='ri-edit-line' style={{ fontSize: 16 }} />
               </IconButton>
             </span>
-          </Tooltip>
+          </Tooltip>}
         </Box>
       </CardContent>
 
@@ -553,7 +568,18 @@ export default function ProtectionTab({
     return m
   }, [connections])
 
-  const connName = (id: string) => connMap[id] || id
+  // Connection ids a job names but the fleet no longer has (ui#1394): read
+  // "Deleted connection" rather than a raw id nobody can place.
+  const deletedConnIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const j of jobs || []) {
+      if (j.missing_connections?.includes('source')) ids.add(j.source_cluster)
+      if (j.missing_connections?.includes('target')) ids.add(j.target_cluster)
+    }
+    return ids
+  }, [jobs])
+
+  const connName = (id: string) => connMap[id] || (deletedConnIds.has(id) ? t('siteRecovery.orphan.connectionName') : id)
 
   const filtered = useMemo(() => {
     const qq = q.trim().toLowerCase()
@@ -583,6 +609,7 @@ export default function ProtectionTab({
   }, [filtered, currentPage])
 
   const selected = useMemo(() => (jobs || []).find(j => j.id === selectedJobId), [jobs, selectedJobId])
+  const selectedOrphan = !!selected?.missing_connections?.length
 
   const openJob = (id: string) => {
     onSelectJob(id)
@@ -755,7 +782,7 @@ export default function ProtectionTab({
                       )}
                       <Stack spacing={1}>
                         {list.map(j => (
-                          <JobCard key={j.id} job={j} onClick={() => openJob(j.id)} onEdit={() => onEditJob(j.id)} vmNameMap={vmNamesByConn?.[j.source_cluster]} throughputHistory={throughputHistoryRef.current.get(j.id)} t={t} />
+                          <JobCard key={j.id} job={j} onClick={() => openJob(j.id)} onEdit={() => onEditJob(j.id)} onDelete={() => setConfirmDeleteJob(j)} vmNameMap={vmNamesByConn?.[j.source_cluster]} throughputHistory={throughputHistoryRef.current.get(j.id)} t={t} />
                         ))}
                       </Stack>
                     </Box>
@@ -824,6 +851,8 @@ export default function ProtectionTab({
                   A disabled button fires no events, hence the span under its
                   Tooltip. */}
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                {/* A job whose connection was deleted can only be deleted (ui#1394) */}
+                {!selectedOrphan && <>
                 <Tooltip title={selected.status === 'failed_over' ? t('siteRecovery.jobs.failedOverTooltip') : t('siteRecovery.protection.syncNow')} arrow>
                   <span>
                     <IconButton color='primary' aria-label={t('siteRecovery.protection.syncNow')} onClick={() => onSyncJob(selected.id)} disabled={selected.status === 'failed_over'}>
@@ -853,6 +882,7 @@ export default function ProtectionTab({
                     </IconButton>
                   </span>
                 </Tooltip>
+                </>}
                 <Tooltip title={t('common.delete')} arrow>
                   <IconButton color='error' aria-label={t('common.delete')} onClick={() => setConfirmDeleteJob(selected)}><i className='ri-delete-bin-line' /></IconButton>
                 </Tooltip>
@@ -861,7 +891,9 @@ export default function ProtectionTab({
                 </Box>
               </Box>
 
-              {(selected.status === 'error' || selected.status === 'partial') && selected.error_message && (
+              {selectedOrphan ? (
+                <Alert severity='error' sx={{ mb: 2 }} icon={<i className='ri-link-unlink' />}>{t('siteRecovery.orphan.jobHint')}</Alert>
+              ) : (selected.status === 'error' || selected.status === 'partial') && selected.error_message && (
                 <Alert severity={selected.status === 'partial' ? 'warning' : 'error'} sx={{ mb: 2 }} icon={<i className='ri-error-warning-line' />}>{selected.error_message}</Alert>
               )}
 
@@ -1021,8 +1053,14 @@ export default function ProtectionTab({
                           // warning rather than a neutral state.
                           const color = row.status === 'synced' ? 'success' : row.status === 'syncing' ? 'primary' : row.status === 'error' ? 'error' : ['suspended', 'skipped', 'reseed_required', 'source_missing'].includes(row.status) ? 'warning' : 'default'
                           const history = (row.throughput_history ?? []).map(p => ({ ts: new Date(p.timestamp).getTime(), bps: p.bytes_per_sec }))
-                          let captionColor = 'text.secondary'
-                          if (['error', 'skipped', 'reseed_required', 'source_missing'].includes(row.status) && row.last_error) captionColor = row.status === 'error' ? 'error.main' : 'warning.main'
+                          // A warning state keeps its reason on the row, next to
+                          // the action it explains. An error's reason lives in the
+                          // red status icon's tooltip instead: a truncated red
+                          // sentence in the middle of the row said nothing more.
+                          const inlineReason = ['skipped', 'reseed_required', 'source_missing'].includes(row.status) && !!row.last_error
+                          // The last run's figures would mislead next to a failure.
+                          const showFigures = !inlineReason && !(row.status === 'error' && row.last_error)
+                          const statusTooltip = row.last_error ? `${t(`siteRecovery.status.${row.status}`)}: ${row.last_error}` : t(`siteRecovery.status.${row.status}`)
                           return (
                             /* One line per guest, built like every other list row
                                in the app: type glyph carrying a state dot, then
@@ -1031,7 +1069,7 @@ export default function ProtectionTab({
                                cannot, and carries the error when there is one so
                                nothing is lost by folding the row up. */
                             <Box key={row.vmid} ref={index === 0 ? vmRowRef : undefined} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.75, borderBottom: 1, borderColor: 'divider', '&:last-child': { borderBottom: 0 } }}>
-                              <Tooltip title={row.last_error ? `${t(`siteRecovery.status.${row.status}`)} — ${row.last_error}` : t(`siteRecovery.status.${row.status}`)} arrow>
+                              <Tooltip title={statusTooltip} arrow>
                                 <Box
                                   component='span'
                                   role='img'
@@ -1059,9 +1097,10 @@ export default function ProtectionTab({
                               </Typography>
                               <Typography
                                 variant='caption'
-                                sx={{ flex: 1, px: 1, textAlign: 'center', color: captionColor, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                                sx={{ flex: 1, px: 1, textAlign: 'center', color: inlineReason ? 'warning.main' : 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                               >
-                                {['error', 'skipped', 'reseed_required', 'source_missing'].includes(row.status) && row.last_error ? row.last_error : (
+                                {inlineReason && row.last_error}
+                                {showFigures && (
                                   <>
                                     {row.last_sync ? new Date(row.last_sync).toLocaleString() : '—'}
                                     {row.bytes_sent > 0 && ` · ${formatBytes(row.bytes_sent)}`}
@@ -1099,21 +1138,24 @@ export default function ProtectionTab({
                                   {t('siteRecovery.protection.reseed')}
                                 </Button>
                               )}
-                              <Box
-                                component='span'
-                                aria-hidden
-                                sx={{
-                                  flexShrink: 0, lineHeight: 0, fontSize: '1.05rem',
-                                  color: color === 'default' ? 'text.disabled' : `${color}.main`,
-                                  ...(row.status === 'syncing' ? {
-                                    animation: 'srVmSpin 1.5s linear infinite',
-                                    '@keyframes srVmSpin': { '0%': { transform: 'rotate(0deg)' }, '100%': { transform: 'rotate(360deg)' } },
-                                    '@media (prefers-reduced-motion: reduce)': { animation: 'none' }
-                                  } : {})
-                                }}
-                              >
-                                <i className={vmStatusIcon(row.status)} />
-                              </Box>
+                              <Tooltip title={statusTooltip} arrow>
+                                <Box
+                                  component='span'
+                                  aria-hidden
+                                  data-testid={`vm-status-icon-${row.vmid}`}
+                                  sx={{
+                                    flexShrink: 0, lineHeight: 0, fontSize: '1.05rem',
+                                    color: color === 'default' ? 'text.disabled' : `${color}.main`,
+                                    ...(row.status === 'syncing' ? {
+                                      animation: 'srVmSpin 1.5s linear infinite',
+                                      '@keyframes srVmSpin': { '0%': { transform: 'rotate(0deg)' }, '100%': { transform: 'rotate(360deg)' } },
+                                      '@media (prefers-reduced-motion: reduce)': { animation: 'none' }
+                                    } : {})
+                                  }}
+                                >
+                                  <i className={vmStatusIcon(row.status)} />
+                                </Box>
+                              </Tooltip>
                             </Box>
                           )
                         })}

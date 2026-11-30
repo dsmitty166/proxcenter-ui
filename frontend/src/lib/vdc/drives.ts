@@ -69,7 +69,7 @@ export function parseDriveString(raw: string):
   const seen = new Set<string>()
 
   for (const part of parts.slice(1)) {
-    const m = part.trim().match(OPT_RE)
+    const m = OPT_RE.exec(part.trim())
     if (!m) return { ok: false, error: `Unsupported drive option "${part.trim()}"` }
     if (seen.has(m[1])) return { ok: false, error: `Duplicate drive option "${m[1]}"` }
     seen.add(m[1])
@@ -97,7 +97,7 @@ export function parseDriveString(raw: string):
   if (!isValidVolumeRest(rest)) {
     return { ok: false, error: `Unsupported volume reference "${rest}"` }
   }
-  const sizeMatch = rest.match(/^(\d+(?:\.\d+)?)$/)
+  const sizeMatch = /^(\d+(?:\.\d+)?)$/.exec(rest)
   const newAllocationGb = sizeMatch ? Number.parseFloat(sizeMatch[1]) : null
 
   return { ok: true, drive: { storage, head, opts, isCdrom, newAllocationGb } }
@@ -126,9 +126,9 @@ function importFromStorage(opts: Array<[string, string]>): string | null | undef
  *  neighbour's disk on shared storage: only the owning guest's name is checked
  *  today, so the storage match alone lets it through. */
 export function guestVolumeOwnerVmid(volumeRest: string): string | null {
-  const sub = volumeRest.match(/^(\d+)\//)
+  const sub = /^(\d+)\//.exec(volumeRest)
   if (sub) return sub[1]
-  const m = volumeRest.match(/^(?:vm|base|subvol)-(\d+)-/)
+  const m = /^(?:vm|base|subvol)-(\d+)-/.exec(volumeRest)
   return m ? m[1] : null
 }
 
@@ -200,7 +200,7 @@ export function policyQosSuffix(caps: DriveQosCaps | undefined): string {
 /** "32G" | "512M" | "1T" | "8192" (implicit MB) -> integer MB. Returns 0 for
  *  anything unparseable (caller treats 0 as "nothing to meter"). */
 export function parsePveSizeToMb(size: string): number {
-  const m = String(size).trim().match(/^(\d+(?:\.\d+)?)([KMGT])?$/i)
+  const m = /^(\d+(?:\.\d+)?)([KMGT])?$/i.exec(String(size).trim())
   if (!m) return 0
   const v = Number.parseFloat(m[1])
   const unit = (m[2] || 'M').toUpperCase()
@@ -208,6 +208,34 @@ export function parsePveSizeToMb(size: string): number {
   if (unit === 'G') return Math.round(v * 1024)
   if (unit === 'K') return Math.round(v / 1024)
   return Math.round(v)
+}
+
+/** A resize request in MB, as Proxmox reads it: "+10G" adds, "64G" is the
+ *  size to reach. A size without unit is counted in GB, the larger reading. */
+function resizeSizeToMb(size: string): number {
+  const match = /^\+?(\d+(?:\.\d+)?)\s*([GMTK])?/i.exec(size)
+  if (!match) return 0
+  const value = Number.parseFloat(match[1])
+  const unit = (match[2] || 'G').toUpperCase()
+  if (unit === 'T') return Math.round(value * 1024 * 1024)
+  if (unit === 'G') return Math.round(value * 1024)
+  if (unit === 'K') return Math.round(value / 1024)
+  return Math.round(value)
+}
+
+/**
+ * What a disk resize adds, in MB, for the quota (roadmap#265). A relative
+ * size ("+10G") is its own growth. An absolute size ("64G") grows the disk by
+ * the difference with its current size; counted whole, it refused a tenant
+ * near its quota a growth that fitted. With an unknown current size the whole
+ * target is counted, the stricter reading. A target below the current size
+ * adds nothing (Proxmox refuses to shrink).
+ */
+export function resizeDeltaMb(size: string, currentSize: string | null): number {
+  const requested = resizeSizeToMb(size.trim())
+  if (size.trim().startsWith('+')) return requested
+  const current = currentSize ? parsePveSizeToMb(currentSize) : 0
+  return Math.max(0, requested - current)
 }
 
 /** Strip-and-stamp: caller only invokes this on DATA disk keys of a

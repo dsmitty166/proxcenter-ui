@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/prisma"
 import { checkVddkPreflight, type VddkPreflightResult } from "./vddk-preflight"
 import { formatSshEndpoint } from "@/lib/ssh/node-endpoint-core"
 import { BROADCOM_DEFAULT_LIBDIR, libdirError, OPENVDDK_DEFAULT_LIBDIR, OPENVDDK_KIT, OPENVDDK_KIT_URL } from "./vddk-library"
+import { stripTrailing } from "@/utils/string"
 
 // Automated warm-migration node provisioning: installs the whole warm runtime
 // (nbdkit, its VDDK plugin, nbd-client, OpenVDDK, the nbd kernel module) on a
@@ -38,15 +39,15 @@ export interface OpenVddkInstallScriptOpts {
  *    (OPENVDDK_LOCAL_KIT_PATHS), else from the GitHub release;
  *  - its SHA-256 is checked against the pinned value BEFORE extraction, then
  *    every file of the kit against its own SHA256SUMS;
- *  - lib64 -> lib, because nbdkit looks for <libdir>/lib64/libvixDiskLib.so.8
- *    and the kit ships lib/;
+ *  - lib64 -> lib, because nbdkit looks for <libdir>/lib64/libvixDiskLib.so.8:
+ *    kits from 0.7.5 on ship that link, older ones only lib/;
  *  - the directory is swapped in whole, LICENSE, NOTICE and THIRD-PARTY-NOTICES
  *    included. It is only ever replaced when it is absent, empty or already an
  *    OpenVDDK install: anything else (a Broadcom VDDK, an unrelated directory)
  *    stops the script before a byte is written there.
  */
 export function buildOpenVddkInstallScript(opts: OpenVddkInstallScriptOpts = {}): string {
-  const libdir = (opts.libdir || OPENVDDK_DEFAULT_LIBDIR).replace(/\/+$/, "")
+  const libdir = stripTrailing(opts.libdir || OPENVDDK_DEFAULT_LIBDIR, "/")
   if (libdirError(libdir) || libdir === BROADCOM_DEFAULT_LIBDIR) {
     throw new Error(`Invalid OpenVDDK directory: ${libdir}. Pick a dedicated directory, never a system directory or the Broadcom VDDK's (${BROADCOM_DEFAULT_LIBDIR}).`)
   }
@@ -89,7 +90,8 @@ export function buildOpenVddkInstallScript(opts: OpenVddkInstallScriptOpts = {})
     `    echo "proxcenter: A file of the OpenVDDK ${k.version} kit does not match the kit's own SHA256SUMS: nothing was installed." >&2`,
     "    exit 1",
     "  fi",
-    '  ln -s lib "$STAGE/kit/lib64"',
+    // A plain `ln -s` onto the kit's own lib64 link would land inside lib/.
+    '  [ -e "$STAGE/kit/lib64" ] || ln -s lib "$STAGE/kit/lib64"',
     '  chmod 755 "$STAGE/kit"',
     '  if [ -e "$LIB" ]; then mv "$LIB" "$STAGE/previous"; fi',
     '  mv "$STAGE/kit" "$LIB"',
@@ -161,7 +163,7 @@ function runtimeTailSteps(): string[] {
     // 4. nbd kernel module, now and at boot.
     "modprobe nbd max_part=0",
     "echo nbd > /etc/modules-load.d/proxcenter-nbd.conf",
-    "printf 'options nbd max_part=0\\n' > /etc/modprobe.d/proxcenter-nbd.conf",
+    String.raw`printf 'options nbd max_part=0\n' > /etc/modprobe.d/proxcenter-nbd.conf`,
     "chmod 0644 /etc/modules-load.d/proxcenter-nbd.conf /etc/modprobe.d/proxcenter-nbd.conf",
     // 5. Keep the host's LVM off the transient NBD devices (#535). Without
     // this, udev's `pvscan --cache -aay` auto-activates the GUEST volume group
@@ -174,9 +176,9 @@ function runtimeTailSteps(): string[] {
     // active global_filter line is left alone: the teardown-side release in
     // nbd-holders.ts still frees the device, only the prevention is skipped.
     "LVMCONF=/etc/lvm/lvm.conf",
-    `if grep -qE '^[[:space:]]*global_filter[[:space:]]*=[[:space:]]*\\[' "$LVMCONF" && ! grep -qE '^[[:space:]]*global_filter[[:space:]]*=.*nbd' "$LVMCONF"; then`,
+    String.raw`if grep -qE '^[[:space:]]*global_filter[[:space:]]*=[[:space:]]*\[' "$LVMCONF" && ! grep -qE '^[[:space:]]*global_filter[[:space:]]*=.*nbd' "$LVMCONF"; then`,
     '  cp -a "$LVMCONF" "$LVMCONF.proxcenter-bak"',
-    `  sed -i -E 's#^([[:space:]]*global_filter[[:space:]]*=[[:space:]]*\\[)#\\1 "r|/dev/nbd.*|",#' "$LVMCONF"`,
+    String.raw`  sed -i -E 's#^([[:space:]]*global_filter[[:space:]]*=[[:space:]]*\[)#\1 "r|/dev/nbd.*|",#' "$LVMCONF"`,
     "  if lvmconfig --validate >/dev/null 2>&1; then",
     '    rm -f "$LVMCONF.proxcenter-bak"',
     "  else",
@@ -225,7 +227,7 @@ export async function provisionWarmNode(
   // Installed as root and swapping its directory whole: only ever into
   // OpenVDDK's own directory, whatever the request names. An explicit
   // vddkLibdir still points the preflight and the engine at another library.
-  const requested = vddkLibdir?.replace(/\/+$/, "")
+  const requested = vddkLibdir === undefined ? undefined : stripTrailing(vddkLibdir, "/")
   if (requested && requested !== OPENVDDK_DEFAULT_LIBDIR) {
     throw new Error(`"Prepare this node" installs OpenVDDK in ${OPENVDDK_DEFAULT_LIBDIR} only, not in ${requested}.`)
   }

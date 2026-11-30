@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag for the images (staging: staging or X.Y.Z-staging)'
+        description: 'Version tag for the images (from main: latest or X.Y.Z-rcN; staging: staging or X.Y.Z-staging)'
         required: false
         default: 'latest'
       staging:
@@ -49,10 +49,13 @@ env:
 
 jobs:
   # ========================================
-  # Staging dispatch guard
+  # Dispatch guard
   # ========================================
-  # Runs the checker from the dispatched ref: a staging build checks out
-  # older sources (frontend_ref) that do not carry this script.
+  # Refuses a manual dispatch that could publish under a release tag: a
+  # staging build with the wrong inputs, or any other dispatch outside main
+  # or with a version that is not a release candidate. Runs the checker from
+  # the dispatched ref: a staging build checks out older sources
+  # (frontend_ref) that do not carry this script.
   dispatch-guard:
     runs-on: ubuntu-latest
     permissions:
@@ -63,7 +66,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check staging inputs
+      - name: Check dispatch inputs
         env:
           GH_EVENT: ${{ github.event_name }}
           GH_REF: ${{ github.ref }}
@@ -212,6 +215,11 @@ jobs:
             type=raw,value=${{ steps.resolve.outputs.version }},enable=${{ steps.resolve.outputs.version != 'dev' }}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !inputs.staging }}
 
+      # Rebuilds the package upgrade layer once a day (PACKAGES_REFRESH).
+      - name: Package refresh key
+        id: refresh
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Build and push Frontend
         id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -224,6 +232,7 @@ jobs:
           build-args: |
             GIT_SHA=${{ steps.src.outputs.sha }}
             APP_VERSION=${{ steps.resolve.outputs.version }}
+            PACKAGES_REFRESH=${{ steps.refresh.outputs.day }}
           # One cache scope per image. With the default scope shared by every
           # build, each export replaced the index of the others, and the
           # orchestrator and WeasyPrint builds started cold on every run.
@@ -307,6 +316,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Rebuilds the package upgrade layer once a day (PACKAGES_REFRESH).
+      - name: Package refresh key
+        id: refresh
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Build and push Demo
         if: github.event_name != 'pull_request'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -319,6 +333,7 @@ jobs:
             GIT_SHA=${{ github.sha }}
             APP_VERSION=demo
             DEMO_MODE=true
+            PACKAGES_REFRESH=${{ steps.refresh.outputs.day }}
           cache-from: |
             type=gha,scope=frontend-demo
             type=gha,scope=frontend
@@ -390,6 +405,11 @@ jobs:
             type=raw,value=${{ steps.resolve.outputs.version }},enable=${{ steps.resolve.outputs.version != 'dev' }}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !inputs.staging }}
 
+      # Rebuilds the package upgrade layer once a day (PACKAGES_REFRESH).
+      - name: Package refresh key
+        id: refresh
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Build and push WeasyPrint
         id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -399,6 +419,8 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            PACKAGES_REFRESH=${{ steps.refresh.outputs.day }}
           cache-from: type=gha,scope=weasyprint
           cache-to: type=gha,mode=max,scope=weasyprint
           platforms: linux/amd64
@@ -424,7 +446,7 @@ jobs:
   # ========================================
   # Build HA Infrastructure Images
   # ========================================
-  # Patroni (postgres:16-alpine + patroni[etcd3]) and Keepalived images for
+  # Patroni (PostgreSQL 16 on Alpine + patroni[etcd3]) and Keepalived images for
   # the 3-node HA control plane, built from config/ha/. Prebuilt and pulled
   # from GHCR so the HA conversion never runs `docker build` on customer
   # nodes: nodes need ghcr.io egress only. Both packages stay PRIVATE
@@ -491,6 +513,11 @@ jobs:
             type=raw,value=${{ steps.resolve.outputs.version }},enable=${{ steps.resolve.outputs.version != 'dev' }}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
+      # Rebuilds the package upgrade layer once a day (PACKAGES_REFRESH).
+      - name: Package refresh key
+        id: refresh
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Build and push ${{ matrix.image }}
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -499,6 +526,8 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            PACKAGES_REFRESH=${{ steps.refresh.outputs.day }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
           platforms: linux/amd64
@@ -509,9 +538,11 @@ jobs:
   # etcd and haproxy are re-hosted under ghcr.io/adminsyspro so converted
   # nodes only ever need ghcr.io egress (no quay.io / docker.io at
   # conversion time). Idempotent: a tag that already exists on GHCR is
-  # skipped, which also freezes the mirrored haproxy:2.9-alpine at the
-  # digest first copied (re-mirroring is a deliberate manual act: delete
-  # the GHCR tag, then re-run the workflow).
+  # skipped, which also freezes each mirrored tag at the digest first copied
+  # (re-mirroring is a deliberate manual act: delete the GHCR tag, then
+  # re-run the workflow). A fix therefore ships as a NEW, exact upstream tag
+  # (never a floating one), here and in docker-compose.ha.yml; the tags
+  # mirrored before stay on GHCR for the clusters that still name them.
   mirror-ha-images:
     if: ${{ github.event_name != 'pull_request' && !inputs.staging }}
     runs-on: ubuntu-latest
@@ -541,8 +572,8 @@ jobs:
             docker tag "$src" "$dst"
             docker push "$dst"
           }
-          mirror "quay.io/coreos/etcd:v3.5.17" "ghcr.io/${OWNER}/etcd:v3.5.17"
-          mirror "haproxy:2.9-alpine" "ghcr.io/${OWNER}/haproxy:2.9-alpine"
+          mirror "quay.io/coreos/etcd:v3.5.36" "ghcr.io/${OWNER}/etcd:v3.5.36"
+          mirror "haproxy:3.4.8-alpine" "ghcr.io/${OWNER}/haproxy:3.4.8-alpine"
 
   # ========================================
   # Run Backend Tests
@@ -617,10 +648,15 @@ jobs:
           path: backend
           token: ${{ secrets.ORCHESTRATOR_PAT }}
 
+      # The Go line of the orchestrator's builder image (golang:1.27-alpine in
+      # its Dockerfile) and of its own CI: bump the three together. Reading the
+      # version from go.mod installed its minimum, 1.26.0, so these tests ran
+      # on another compiler and standard library than the image they gate.
       - name: Setup Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: backend/go.mod
+          go-version: '1.27.x'
+          check-latest: true
           # The Go build cache is kept for branch runs, where it saves minutes,
           # and skipped on the tag runs that publish a release.
           cache: ${{ !startsWith(github.ref, 'refs/tags/') }}
@@ -774,6 +810,11 @@ jobs:
             type=raw,value=${{ steps.resolve.outputs.version }},enable=${{ steps.resolve.outputs.version != 'dev' }}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !inputs.staging }}
 
+      # Rebuilds the package upgrade layer once a day (PACKAGES_REFRESH).
+      - name: Package refresh key
+        id: refresh
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Build and push Orchestrator
         id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -783,6 +824,7 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           build-args: |
             VERSION=${{ steps.resolve.outputs.version }}
+            PACKAGES_REFRESH=${{ steps.refresh.outputs.day }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=orchestrator
@@ -870,7 +912,9 @@ jobs:
           name: sbom-frontend
           path: sbom
 
-      - name: Create GitHub Release
+      # Kept over `gh release`: pinned by SHA, it creates or updates the
+      # release of a re-pushed tag in one step.
+      - name: Create GitHub Release # zizmor: ignore[superfluous-actions]
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: ${{ github.ref_name }}

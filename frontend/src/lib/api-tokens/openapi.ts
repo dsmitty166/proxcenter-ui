@@ -7,7 +7,7 @@ import { SCOPE_DEFINITIONS } from "./scopes"
 // Same order as the ApiTag union.
 const API_TAGS: ApiTag[] = [
   "Monitoring", "VMs", "Snapshots", "Backups", "Storage", "HA", "Pools", "Network", "Firewall", "Tasks",
-  "Tenants", "vDCs", "RBAC", "Users",
+  "Tenants", "vDCs", "RBAC", "Users", "Identity", "Templates",
 ]
 
 const REFUSAL_METHODS: HttpMethod[] = ["POST", "DELETE", "PUT", "PATCH", "GET"]
@@ -54,6 +54,7 @@ function successResponse(entry: AllowlistEntry, schemas: SchemaSets) {
       "RateLimit-Limit": { description: "Requests allowed per minute", schema: { type: "integer" } },
       "RateLimit-Remaining": { description: "Requests left in the window", schema: { type: "integer" } },
       "RateLimit-Reset": { description: "Seconds until the window resets", schema: { type: "integer" } },
+      "ProxCenter-Version": { description: "ProxCenter version that served the request", schema: { type: "string" } },
     },
     content: { [mediaType]: { schema } },
   }
@@ -123,6 +124,11 @@ function operation(entry: AllowlistEntry, refusedMethod: HttpMethod, schemas: Sc
       error: "Invalid or expired API token",
     }),
     "403": forbiddenResponse(entry),
+    ...(entry.guestScope ? {
+      "404": jsonError("vDC tenant token: the guest does not exist, or belongs to another tenant (both answer alike)", {
+        error: "Guest not found",
+      }),
+    } : {}),
     "405": jsonError("Method not allowed for this API token route", {
       error: "Method not allowed for this API token route",
       method: refusedMethod,
@@ -135,9 +141,11 @@ function operation(entry: AllowlistEntry, refusedMethod: HttpMethod, schemas: Sc
   return op
 }
 
+const DEFAULT_SCHEMAS: SchemaSets = { request: REQUEST_SCHEMAS, response: RESPONSE_SCHEMAS }
+
 export function buildOpenApiDocument(
   entries: AllowlistEntry[] = PUBLIC_API_ALLOWLIST,
-  schemas: SchemaSets = { request: REQUEST_SCHEMAS, response: RESPONSE_SCHEMAS },
+  schemas: SchemaSets = DEFAULT_SCHEMAS,
 ): Record<string, unknown> {
   const declared = new Map<string, Set<HttpMethod>>()
   for (const entry of entries) {

@@ -11,14 +11,16 @@ import { Agent, setGlobalDispatcher } from 'undici'
 
 import { startAuditRetentionSweeper } from '@/lib/audit/retentionSweeper'
 import { startSessionSweeper } from '@/lib/auth/sessionSweeper'
+import { startHostHistorySampler } from '@/lib/platform/history'
 import { backfillEmailLogos } from '@/lib/branding/emailLogo'
 import { importDiskAssets } from '@/lib/branding/importDiskAssets'
 import { prisma } from '@/lib/db/prisma'
+import { sealLegacyPbsTokenSecrets } from '@/lib/db/vdcPbsBindings'
 import { startBatchPump } from '@/lib/migration/batch-scheduler'
 import { startVdcMoveReconciler } from '@/lib/vdc/move/runner'
 import { resolveInstanceId, sweepOrphanedMigrationJobs } from '@/lib/migration/orphan-sweep'
 import { cleanupOrphanedWarmSources } from '@/lib/migration/warm/orphan-cleanup'
-import { startSFlowReconciler } from '@/lib/sflow/reconciler'
+import { startPortMapRefresher, startSFlowReconciler } from '@/lib/sflow/reconciler'
 import { startOrchestratorAuditRelay } from '@/lib/syslog/orchestratorRelay'
 import { startCatalogRefresher } from '@/lib/templates/catalogRefresher'
 import { isCatalogAutoUpdateEnabled } from '@/lib/templates/catalogStore'
@@ -57,6 +59,17 @@ export async function registerNode(): Promise<void> {
     // Boot must never depend on this: until a copy exists the emails show
     // the brand name, and the next boot retries.
     console.error('[startup] email logo backfill failed (non-fatal):', err)
+  }
+
+  try {
+    // vDC PBS token secrets written before they were encrypted are still in
+    // clear in the database: encrypted in place, once.
+    const sealed = await sealLegacyPbsTokenSecrets()
+    if (sealed > 0) console.log(`[startup] vDC PBS token secrets encrypted: ${sealed}`)
+  } catch (err) {
+    // Boot must never depend on this: a plaintext row is still read as is,
+    // and the next boot retries.
+    console.error('[startup] vDC PBS token secret encryption failed (non-fatal):', err)
   }
 
   try {
@@ -101,6 +114,9 @@ export async function registerNode(): Promise<void> {
     // so a reboot silently stops the flow panels. Nothing used to notice.
     // Idempotent, so it runs on every replica without leader election.
     startSFlowReconciler()
+    // The port maps attribute the sFlow samples to guests, so to the zones of the volume history: pushed on a timer,
+    // not only when somebody opens Settings > sFlow.
+    startPortMapRefresher()
   } catch (err) {
     // Boot must never depend on this: the nodes simply stay as they are and
     // the next boot retries starting the reconciler.
@@ -116,6 +132,15 @@ export async function registerNode(): Promise<void> {
     // Boot must never depend on this: the history simply misses the periods
     // until the next boot starts the sampler.
     console.error('[startup] vDC usage sampler failed to start (non-fatal):', err)
+  }
+
+  try {
+    // Platform status: host load and memory of the last 24 hours, kept in
+    // memory so the charts are already drawn when an administrator opens the
+    // tab. Every replica samples its own host.
+    startHostHistorySampler()
+  } catch (err) {
+    console.error('[startup] host history sampler failed to start (non-fatal):', err)
   }
 
   try {

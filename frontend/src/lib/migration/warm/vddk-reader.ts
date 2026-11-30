@@ -1,6 +1,7 @@
 import { executeSSH, shellEscape } from "@/lib/ssh/exec"
 import { NBD_RELEASE_HOLDERS_FN, nbdReleaseHoldersCall } from "../nbd-holders"
 import { buildNbdkitVddkCmd, type VddkOpts } from "./vddk-cmd"
+import { rateFileOf } from "./rate-file"
 import { type SshTarget } from "@/lib/ssh/node-endpoint-core"
 
 /** The only shape a kernel NBD device parsed from remote output may take before it reaches a command. */
@@ -77,7 +78,7 @@ export const NBD_SERVER_REFUSED = "NBD_SERVER_REFUSED:"
 export function nbdAttachError(connectOutput: string, nbdkitLog: string): string {
   const log = nbdkitLog.trim()
   if (connectOutput.includes(NBD_SERVER_REFUSED)) {
-    const errors = [...new Set(log.split("\n").map(l => l.trim()).filter(l => /\berror:/.test(l)))]
+    const errors = nbdkitLogErrors(log)
     return `nbdkit could not open the source disk: ${errors.length ? errors.join("\n") : log || "(empty)"}`
   }
   return `nbd-client failed to attach a free NBD device: ${connectOutput.trim()} | nbdkit log: ${log || "(empty)"}`
@@ -92,7 +93,7 @@ export function nbdAttachError(connectOutput: string, nbdkitLog: string): string
  * an already-gone resource.
  */
 export function buildReaderTeardownCmd(h: VddkReaderHandle): string {
-  const files = [h.sock, h.pwFile, h.logFile].filter((f): f is string => !!f).map(shellEscape).join(" ")
+  const files = [h.sock, h.sock && rateFileOf(h.sock), h.pwFile, h.logFile].filter((f): f is string => !!f).map(shellEscape).join(" ")
   // Only detach a device we actually own. When attach failed before any device
   // was chosen (h.nbdDev === ""), a bare `nbd-client -d` would error and could
   // target an unintended device — so skip it entirely in that case. The device
@@ -173,7 +174,7 @@ export async function startVddkReader(
   // part of the password.
   const launch =
     `(umask 077; printf '%s' ${shellEscape(esxiPassword)} > ${shellEscape(opts.passwordFile)}); ` +
-    `fuser -k ${shellEscape(opts.sock)} 2>/dev/null; rm -f ${shellEscape(opts.sock)}; ` +
+    `fuser -k ${shellEscape(opts.sock)} 2>/dev/null; rm -f ${shellEscape(opts.sock)} ${shellEscape(rateFileOf(opts.sock))}; ` +
     `nohup ${buildNbdkitVddkCmd(opts)} > ${shellEscape(logFile)} 2>&1 & echo $!`
   const launchRes = await executeSSH(connectionId, nodeIp, launch, VDDK_LAUNCH_TIMEOUT_MS)
   if (!launchRes.success) {
@@ -217,6 +218,31 @@ export async function startVddkReader(
   }
 
   return { nbdDev, sock: opts.sock, pwFile: opts.passwordFile, logFile }
+}
+
+/** The distinct `error:` lines of an nbdkit log, in order (the retry filter repeats each one). */
+export function nbdkitLogErrors(nbdkitLog: string): string[] {
+  return [...new Set(nbdkitLog.split("\n").map(l => l.trim()).filter(l => /\berror:/.test(l)))]
+}
+
+/**
+ * The error of a copy that failed while its reader was up, with what nbdkit
+ * logged about it. The copy's own message is dd's ("Input/output error" on the
+ * nbd device); the reason, the VDDK library's answer, is in the reader's log,
+ * which the teardown removes. Call it before stopVddkReader. Returns the error
+ * unchanged for a cancellation, a reader without a log, or a log without errors.
+ */
+export async function withReaderLog(connectionId: string, nodeIp: SshTarget, handle: VddkReaderHandle, error: unknown): Promise<unknown> {
+  if (!(error instanceof Error) || !handle.logFile || error.message === "Migration cancelled") return error
+  let log = ""
+  try {
+    log = (await executeSSH(connectionId, nodeIp, `tail -n 40 ${shellEscape(handle.logFile)} 2>/dev/null`)).output ?? ""
+  } catch {
+    // The log could not be read: the copy's own error stands.
+  }
+  const errors = nbdkitLogErrors(log)
+  if (errors.length === 0) return error
+  return new Error(`${error.message} | nbdkit log: ${errors.join(" | ")}`, { cause: error })
 }
 
 /** Tear down a reader started by startVddkReader. Best-effort; safe to call twice. */

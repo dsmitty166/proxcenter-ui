@@ -50,13 +50,16 @@ import { isPartialIPv4Cidr, isValidCidr } from '@/lib/net/cidr'
 import type { SshHostKeyRefusal } from './hostKeyRefusal'
 import NodeSshEndpointsEditor from '@/components/ssh/NodeSshEndpointsEditor'
 import { formatSshEndpoint } from '@/lib/ssh/node-endpoint-core'
-import type { SudoCheck } from '@/lib/ssh/sudo'
+import { sudoProfilesFor, type SudoCheck } from '@/lib/ssh/sudo'
 import SudoCheckLines, { NotDeployedLine, profilesAbsentEverywhere, uniformSudoCheck } from './SudoCheckLines'
 import { useLicense, Features } from '@/contexts/LicenseContext'
+import LogCollectionTab from './connection/LogCollectionTab'
 import { isZeroRateLimitValid, ZERO_RATE_LIMIT_MAX_MBPS } from '@/lib/migration/warm/zero-rate'
 import ZeroRateSlider from '@/components/migration/ZeroRateSlider'
+import CopyRateLimitField from '@/components/migration/CopyRateLimitField'
 import { DEFAULT_INTEGRITY_SETTINGS, INTEGRITY_REGION_COUNT_MAX, INTEGRITY_REGION_SIZE_MIB_MAX, estimateIntegritySecondsPerDisk, integritySettingsFromConnection } from '@/lib/migration/integrity-settings'
 import { MIGRATION_LIMIT_MAX, MIGRATION_PARALLEL_DEFAULT, MIGRATION_PER_NODE_DEFAULT, MIGRATION_PER_SOURCE_HOST_DEFAULT } from '@/lib/migration/migration-limits'
+import { SYNC_INTERVAL_DEFAULT_SEC, SYNC_INTERVAL_STEPS_SEC, formatSyncInterval, syncIntervalStepIndex } from '@/lib/migration/warm/sync-interval'
 
 export type ConnectionFormData = {
   name: string
@@ -99,6 +102,9 @@ export type ConnectionFormData = {
   migrationMaxParallel: number
   migrationMaxPerNode: number
   migrationMaxPerSourceHost: number
+  /** Seconds between two syncs of a warm migration waiting for a manual cutover (VMware, XCP-ng sources). */
+  migrationSyncIntervalSec: number
+  migrationCopyRateLimitPerHostMBps: number
   // Provider-only, create mode: own the connection by an MSP tenant ('' = pool)
   ownerTenantId: string
 }
@@ -120,6 +126,8 @@ type ConnectionDialogProps = {
     sshPassConfigured?: boolean 
   }
   mode?: 'create' | 'edit'
+  /** The tab the dialog opens on (General when absent, or when that tab is not shown for this connection). */
+  initialTab?: ConnectionTabId
 }
 
 const defaultFormData: ConnectionFormData = {
@@ -155,6 +163,8 @@ const defaultFormData: ConnectionFormData = {
   migrationMaxParallel: MIGRATION_PARALLEL_DEFAULT,
   migrationMaxPerNode: MIGRATION_PER_NODE_DEFAULT,
   migrationMaxPerSourceHost: MIGRATION_PER_SOURCE_HOST_DEFAULT,
+  migrationSyncIntervalSec: SYNC_INTERVAL_DEFAULT_SEC,
+  migrationCopyRateLimitPerHostMBps: 0,
   ownerTenantId: '',
 }
 
@@ -190,7 +200,7 @@ function InfoTooltip({ text, size = 14 }: { text: string; size?: number }) {
   )
 }
 
-type ConnectionTabId = 'general' | 'auth' | 'ssh' | 'siteRecovery' | 'migrations' | 'location'
+export type ConnectionTabId = 'general' | 'auth' | 'ssh' | 'siteRecovery' | 'migrations' | 'location' | 'logs'
 
 function SectionTitle({ icon, title, optional, info }: { icon: string; title: string; optional: string; info: string }) {
   return (
@@ -211,9 +221,10 @@ export default function ConnectionDialog({
   initialData,
   mode = 'create',
   migrationSourcesConfigured = false,
+  initialTab,
 }: ConnectionDialogProps) {
   const t = useTranslations()
-  const [tab, setTab] = useState<ConnectionTabId>('general')
+  const [tab, setTab] = useState<ConnectionTabId>(initialTab ?? 'general')
   // Warm migration settings are Enterprise: hidden, never sent, on Community.
   const { hasFeature } = useLicense()
   const migrationAvailable = hasFeature(Features.VMWARE_MIGRATION)
@@ -264,10 +275,12 @@ export default function ConnectionDialog({
 
   // Nodes that all answered the sudoers check alike are summed up in one line,
   // and a profile no node holds is a choice rather than a fault.
-  const sudoUniform = useMemo(() => uniformSudoCheck(sshTestResult?.nodes ?? []), [sshTestResult])
+  // A backup server is checked against its own profile, a cluster against the others.
+  const sudoScope = useMemo(() => sudoProfilesFor(type), [type])
+  const sudoUniform = useMemo(() => uniformSudoCheck(sshTestResult?.nodes ?? [], sudoScope), [sshTestResult, sudoScope])
   const sudoAbsentEverywhere = useMemo(
-    () => profilesAbsentEverywhere((sshTestResult?.nodes ?? []).flatMap(n => (n.sudoCheck ? [n.sudoCheck] : []))),
-    [sshTestResult],
+    () => profilesAbsentEverywhere((sshTestResult?.nodes ?? []).flatMap(n => (n.sudoCheck ? [n.sudoCheck] : [])), sudoScope),
+    [sshTestResult, sudoScope],
   )
 
   // Trust: confirm the host key one node presented, then re-run the test.
@@ -279,7 +292,7 @@ export default function ConnectionDialog({
   // Reset form when dialog opens
   useEffect(() => {
     if (open) {
-      setTab('general')
+      setTab(initialTab ?? 'general')
       if (initialData) {
         // XCP-ng rows created before the direct-pool mode existed are XO connections,
         // so an absent subType means "xo".
@@ -309,6 +322,8 @@ export default function ConnectionDialog({
           migrationMaxParallel: (initialData as any).migrationMaxParallel ?? MIGRATION_PARALLEL_DEFAULT,
           migrationMaxPerNode: (initialData as any).migrationMaxPerNode ?? MIGRATION_PER_NODE_DEFAULT,
           migrationMaxPerSourceHost: (initialData as any).migrationMaxPerSourceHost ?? MIGRATION_PER_SOURCE_HOST_DEFAULT,
+          migrationSyncIntervalSec: (initialData as any).migrationSyncIntervalSec ?? SYNC_INTERVAL_DEFAULT_SEC,
+          migrationCopyRateLimitPerHostMBps: (initialData as any).migrationCopyRateLimitPerHostMBps ?? 0,
           subType: editSubType,
           // External hypervisors keep "user:password" encrypted; the list payload
           // hands the user back as apiUser (never the password). Without it the
@@ -341,7 +356,7 @@ export default function ConnectionDialog({
       setPbsFingerprint((initialData as any)?.fingerprint ?? null)
       setFingerprintError(null)
     }
-  }, [open, initialData])
+  }, [open, initialData, initialTab])
 
   const handleChange = (field: keyof ConnectionFormData, value: any) => {
     setForm(prev => ({ ...prev, [field]: value }))
@@ -604,7 +619,7 @@ export default function ConnectionDialog({
     // http:// (XO often runs on HTTP). A pool master reached over XAPI only
     // answers on https, so that mode is prefixed and normalized to https.
     const xapiTarget = isXcpng && finalForm.subType === 'xapi'
-    if (isExternalHypervisor && finalForm.baseUrl && !finalForm.baseUrl.match(/^https?:\/\//)) {
+    if (isExternalHypervisor && finalForm.baseUrl && !/^https?:\/\//.exec(finalForm.baseUrl)) {
       finalForm.baseUrl = isXcpng && !xapiTarget ? `http://${finalForm.baseUrl}` : `https://${finalForm.baseUrl}`
     }
     if (xapiTarget && finalForm.baseUrl) {
@@ -615,7 +630,7 @@ export default function ConnectionDialog({
       finalForm.baseUrl = finalForm.baseUrl.replace(/^https?:\/\//, '')
     }
     // Nutanix: auto-append :9440 if no port specified
-    if (isNutanix && finalForm.baseUrl && !finalForm.baseUrl.replace(/^https?:\/\//, '').match(/:\d+/)) {
+    if (isNutanix && finalForm.baseUrl && !/:\d+/.exec(finalForm.baseUrl.replace(/^https?:\/\//, ''))) {
       try {
         const url = new URL(finalForm.baseUrl)
         url.port = '9440'
@@ -633,7 +648,7 @@ export default function ConnectionDialog({
         finalForm.baseUrl = url.toString().replace(/\/$/, '')
       }
     } catch {
-      if (finalForm.baseUrl && !finalForm.baseUrl.match(/:\d+/) && !isExternalHypervisor) {
+      if (finalForm.baseUrl && !/:\d+/.exec(finalForm.baseUrl) && !isExternalHypervisor) {
         finalForm.baseUrl = finalForm.baseUrl.replace(/\/$/, '') + ':' + defaultPort
       }
     }
@@ -664,13 +679,21 @@ export default function ConnectionDialog({
   const isXcpngXo = isXcpng && form.subType === 'xo'
 
   // Tabs shown for this connection type; the SSH condition is the one the SSH
-  // section always had (PVE and standalone ESXi only).
+  // section always had (PVE and standalone ESXi), plus a backup server, whose
+  // updates are installed over SSH.
  // Migration settings of a target cluster: Enterprise, PVE, and only once a
   // source hypervisor exists to migrate from.
   // A VMware source gets the tab too, for its per-host limit of bulk
   // migrations (ui#1332).
-  const showMigrationsTab = migrationAvailable && ((type === 'pve' && migrationSourcesConfigured) || isVmware)
-  const showSshTab = !isPbs && !isXcpng && !isHyperv && !isNutanix && !(isVmware && form.subType === 'vcenter')
+  // XCP-ng has one migration setting, the sync interval of a warm hold.
+  // An XCP-ng pool reached through Xen Orchestra only migrates offline: it has
+  // no warm hold, so nothing to set here.
+  const showMigrationsTab = migrationAvailable && ((type === 'pve' && migrationSourcesConfigured) || isVmware || (isXcpng && !isXcpngXo))
+  const showSshTab = !isXcpng && !isHyperv && !isNutanix && !(isVmware && form.subType === 'vcenter')
+  // How the firewall logs of the cluster reach the micro-segmentation: a
+  // setting of an existing Proxmox VE cluster (its nodes are what the
+  // forwarders are installed on), under the micro-segmentation licence.
+  const logsConnectionId = type === 'pve' && isEdit && hasFeature(Features.MICROSEGMENTATION) ? initialData?.id : undefined
   const visibleTabs: { id: ConnectionTabId; label: string; icon: string }[] = [
     { id: 'general', label: t('settings.connectionTabGeneral'), icon: 'ri-settings-3-line' },
     { id: 'auth', label: t('settings.connectionTabAuth'), icon: 'ri-key-2-line' },
@@ -678,6 +701,7 @@ export default function ConnectionDialog({
     ...(type === 'pve' ? [{ id: 'siteRecovery' as const, label: t('settings.siteRecovery'), icon: 'ri-refresh-line' }] : []),
     ...(showMigrationsTab ? [{ id: 'migrations' as const, label: t('settings.connectionTabMigrations'), icon: 'ri-exchange-line' }] : []),
     ...(!isExternalHypervisor ? [{ id: 'location' as const, label: t('settings.location'), icon: 'ri-map-pin-line' }] : []),
+    ...(logsConnectionId ? [{ id: 'logs' as const, label: t('settings.connectionTabLogs'), icon: 'ri-file-list-3-line' }] : []),
   ]
   // A tab that no longer applies (e.g. ESXi switched to vCenter) falls back to General.
   const currentTab: ConnectionTabId = visibleTabs.some(tb => tb.id === tab) ? tab : 'general'
@@ -708,12 +732,16 @@ export default function ConnectionDialog({
         value={currentTab}
         onChange={(_e, v) => setTab(v)}
         // Every tab visible at once, no scroll arrows: equal widths across the
-        // (md) dialog, compact padding so six labels fit.
-        variant="fullWidth"
+        // (md) dialog, compact padding so six labels fit. A seventh tab (Logs)
+        // leaves 124 px each, less than "Authentifizierung" and its icon need:
+        // the tabs then take their own width, which fits in the six locales
+        // (measured), and scroll if a longer label ever does not.
+        variant={visibleTabs.length > 6 ? 'scrollable' : 'fullWidth'}
+        scrollButtons="auto"
         sx={{ px: 2, borderBottom: 1, borderColor: 'divider' }}
       >
         {visibleTabs.map(tb => (
-          <Tab key={tb.id} value={tb.id} label={tb.label} icon={<i className={tb.icon} />} iconPosition="start" sx={{ minHeight: 48, minWidth: 0, px: 1, textTransform: 'none', whiteSpace: 'nowrap' }} data-testid={`connection-tab-${tb.id}`} />
+          <Tab key={tb.id} value={tb.id} label={tb.label} icon={<i className={tb.icon} />} iconPosition="start" sx={{ minHeight: 48, minWidth: 0, px: visibleTabs.length > 6 ? 2 : 1, textTransform: 'none', whiteSpace: 'nowrap', '& .MuiTab-icon': { flexShrink: 0 } }} data-testid={`connection-tab-${tb.id}`} />
         ))}
       </Tabs>
 
@@ -1189,7 +1217,7 @@ export default function ConnectionDialog({
                       onClick={() => {
                         const text = isPbs
                           ? `proxmox-backup-manager user create proxcenter@pbs --comment "ProxCenter service account"\nproxmox-backup-manager user generate-token proxcenter@pbs proxcenter\nproxmox-backup-manager acl update / Admin --auth-id proxcenter@pbs\nproxmox-backup-manager acl update / Admin --auth-id 'proxcenter@pbs!proxcenter'`
-                          : `pveum user add proxcenter@pve --comment "ProxCenter service account"\npveum user token add proxcenter@pve proxcenter-token --privsep=0\npveum aclmod / -user proxcenter@pve -role PVEAdmin\npveum role add ProxCenter -privs "Sys.Modify,Sys.PowerMgmt"\npveum aclmod / -user proxcenter@pve -role ProxCenter`
+                          : `pveum user add proxcenter@pve --comment "ProxCenter service account"\npveum user token add proxcenter@pve proxcenter-token --privsep=0\npveum aclmod / -user proxcenter@pve -role PVEAdmin\npveum role add ProxCenter -privs "Sys.Modify,Sys.PowerMgmt,Sys.Incoming"\npveum aclmod / -user proxcenter@pve -role ProxCenter`
                         void tokenSetupCopy.copy(text)
                       }}
                       sx={{
@@ -1229,7 +1257,7 @@ export default function ConnectionDialog({
                       <Box component="span" sx={{ color: 'grey.500' }}># {t('settings.pveStep3')}</Box>{'\n'}
                       pveum aclmod / -user proxcenter@pve -role PVEAdmin{'\n\n'}
                       <Box component="span" sx={{ color: 'grey.500' }}># {t('settings.pveStep4')}</Box>{'\n'}
-                      pveum role add ProxCenter -privs &quot;Sys.Modify,Sys.PowerMgmt&quot;{'\n'}
+                      pveum role add ProxCenter -privs &quot;Sys.Modify,Sys.PowerMgmt,Sys.Incoming&quot;{'\n'}
                       pveum aclmod / -user proxcenter@pve -role ProxCenter
                     </>
                   )}
@@ -1251,7 +1279,7 @@ export default function ConnectionDialog({
           <>
 
         {/* Section: SSH access (PVE + VMware/ESXi) */}
-        <SectionTitle icon="ri-terminal-line" title={t('settings.sshAccess')} optional={t('common.optional')} info={t('settings.sshInfo')} />
+        <SectionTitle icon="ri-terminal-line" title={t('settings.sshAccess')} optional={t('common.optional')} info={t(isPbs ? 'settings.sshInfoPbs' : 'settings.sshInfo')} />
 
         <FormControlLabel
           control={
@@ -1450,7 +1478,7 @@ export default function ConnectionDialog({
                         </Typography>
                       )}
                       {sudoUniform ? (
-                        <SudoCheckLines check={sudoUniform} user={form.sshUser || 'root'} absentEverywhere={sudoAbsentEverywhere} summaryCount={sshTestResult.nodes?.filter(n => n.status === 'ok').length} />
+                        <SudoCheckLines check={sudoUniform} user={form.sshUser || 'root'} absentEverywhere={sudoAbsentEverywhere} scope={sudoScope} summaryCount={sshTestResult.nodes?.filter(n => n.status === 'ok').length} />
                       ) : (
                         <NotDeployedLine profiles={sudoAbsentEverywhere} />
                       )}
@@ -1509,7 +1537,7 @@ export default function ConnectionDialog({
                                 </Tooltip>
                               )}
                             </Box>
-                            {node.sudoCheck && !sudoUniform && <SudoCheckLines check={node.sudoCheck} user={form.sshUser || 'root'} absentEverywhere={sudoAbsentEverywhere} showNotDeployed={false} />}
+                            {node.sudoCheck && !sudoUniform && <SudoCheckLines check={node.sudoCheck} user={form.sshUser || 'root'} absentEverywhere={sudoAbsentEverywhere} scope={sudoScope} showNotDeployed={false} />}
                             {hostKey && (
                               <Typography variant="caption" sx={{ display: 'block', ml: 3 }}>
                                 {t('settings.sshHostKeyFingerprint', { keyType: hostKey.key_type, fingerprint: hostKey.fingerprint })}
@@ -1586,7 +1614,7 @@ export default function ConnectionDialog({
         </Box>
 
         <Box role="tabpanel" hidden={currentTab !== 'migrations'} sx={{ pt: 1 }}>
-        {showMigrationsTab && (
+        {showMigrationsTab && !isXcpng && (
           <>
             {/* Bulk migration limits (ui#1332): how many migrations run at once
                 into this cluster and into one of its nodes, or out of one ESXi
@@ -1615,6 +1643,48 @@ export default function ConnectionDialog({
               ))}
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
                 {t(isVmware ? 'settings.migrationLimitsSourceCaption' : 'settings.migrationLimitsTargetCaption')}
+              </Typography>
+            </Box>
+          </>
+        )}
+        {showMigrationsTab && (isVmware || isXcpng) && (
+          <>
+            {isVmware && <Divider sx={{ my: 2.5 }} />}
+            {/* Warm migrations OUT of this source: how often a migration that
+                waits for a manual cutover syncs again. Each sync snapshots the
+                source VM, so this is what a waiting wave costs the platform. */}
+            <SectionTitle icon="ri-time-line" title={t('settings.migrationSyncIntervalTitle')} optional={t('common.optional')} info={t('settings.migrationSyncIntervalInfo')} />
+            <Box sx={{ mt: 1, mb: 1 }}>
+              <Typography variant="body2">
+                {t('settings.migrationSyncInterval')} <Box component="span" sx={{ fontWeight: 600 }} data-testid="connection-migrationSyncIntervalSec-value">{formatSyncInterval(SYNC_INTERVAL_STEPS_SEC[syncIntervalStepIndex(form.migrationSyncIntervalSec)])}</Box>
+              </Typography>
+              <Slider
+                sx={{ mx: 4, width: 'calc(100% - 64px)' }}
+                value={syncIntervalStepIndex(form.migrationSyncIntervalSec)}
+                min={0}
+                max={SYNC_INTERVAL_STEPS_SEC.length - 1}
+                step={1}
+                marks={[0, 4, 6, 8, 11].map(i => ({ value: i, label: formatSyncInterval(SYNC_INTERVAL_STEPS_SEC[i]) }))}
+                onChange={(_e, v) => handleChange('migrationSyncIntervalSec', SYNC_INTERVAL_STEPS_SEC[v as number])}
+                slotProps={{ input: { 'aria-label': t('settings.migrationSyncInterval'), 'data-testid': 'connection-migrationSyncIntervalSec' } as any }}
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                {t('settings.migrationSyncIntervalCaption')}
+              </Typography>
+            </Box>
+            {/* Warm copies OUT of this source: cap on what the copies reading
+                from one of its hosts take together, whatever their batch. */}
+            <Divider sx={{ my: 2.5 }} />
+            <SectionTitle icon="ri-speed-line" title={t('copyRate.perHostTitle')} optional={t('common.optional')} info={t('copyRate.perHostInfo')} />
+            <Box sx={{ mt: 1, mb: 1 }}>
+              <CopyRateLimitField
+                label={t('copyRate.perHost')}
+                value={form.migrationCopyRateLimitPerHostMBps}
+                onChange={v => handleChange('migrationCopyRateLimitPerHostMBps', v)}
+                testId="connection-copy-rate-per-host"
+              />
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                {t('copyRate.perHostCaption')}
               </Typography>
             </Box>
           </>
@@ -1757,6 +1827,14 @@ export default function ConnectionDialog({
           </>
         )}
         </Box>
+
+        {/* The log collection has its own Apply: it installs or removes a
+            forwarder on the nodes, which saving the connection must not do. */}
+        {logsConnectionId && (
+          <Box role="tabpanel" hidden={currentTab !== 'logs'} sx={{ pt: 1 }}>
+            <LogCollectionTab connectionId={logsConnectionId} active={open && currentTab === 'logs'} />
+          </Box>
+        )}
       </DialogContent>
 
       <DialogActions>

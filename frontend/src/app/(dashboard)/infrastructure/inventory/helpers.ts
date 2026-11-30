@@ -497,7 +497,7 @@ const DISK_FORMAT_SUFFIXES = new Set(['raw', 'qcow2', 'vmdk', 'subvol'])
  */
 export function parseDiskFormat(diskStr: string | undefined | null): string {
   const value = String(diskStr ?? '')
-  const explicit = value.match(/(?:^|,)format=(\w+)/)
+  const explicit = /(?:^|,)format=(\w+)/.exec(value)
 
   if (explicit) return explicit[1]
 
@@ -1003,6 +1003,44 @@ const MIGRATION_SOURCE_API_PREFIXES = new Set(['xcpng', 'nutanix', 'hyperv'])
 /** API prefix of a migration source's routes (/api/v1/<prefix>/<id>/vms); VMware and vCenter share 'vmware'. */
 export function migrationSourceApiPrefix(type: string | null | undefined): string {
   return type && MIGRATION_SOURCE_API_PREFIXES.has(type) ? type : 'vmware'
+}
+
+/**
+ * One `netN` entry of a QEMU or LXC config, as the Hardware tab lists it.
+ * `trunks` keeps the Proxmox VE syntax ("225;230;605-606"): the VLANs a trunk
+ * NIC carries, shown next to the bridge and the VLAN tag.
+ */
+export function parseGuestNic(id: string, netStr: unknown): Record<string, any> {
+  const netInfoItem: Record<string, any> = { id, rawValue: String(netStr) }
+
+  for (const part of String(netStr).split(',')) {
+    const [k, v] = part.split('=')
+
+    // Common to QEMU and LXC
+    if (k === 'bridge') netInfoItem.bridge = v
+    else if (k === 'tag') netInfoItem.tag = Number(v)
+    else if (k === 'trunks') netInfoItem.trunks = v
+    else if (k === 'firewall') netInfoItem.firewall = v === '1'
+    else if (k === 'link_down') netInfoItem.linkDown = v === '1'
+    else if (k === 'rate') netInfoItem.rate = Number(v)
+    else if (k === 'mtu') netInfoItem.mtu = Number(v)
+    // QEMU-only
+    else if (k === 'queues') netInfoItem.queues = Number(v)
+    else if (QEMU_NIC_MODELS.has(k)) {
+      netInfoItem.model = k
+      netInfoItem.macaddr = v
+    }
+    // LXC-only
+    else if (k === 'name') netInfoItem.name = v
+    else if (k === 'hwaddr') netInfoItem.macaddr = v
+    else if (k === 'ip') netInfoItem.ip = v
+    else if (k === 'gw') netInfoItem.gw = v
+    else if (k === 'ip6') netInfoItem.ip6 = v
+    else if (k === 'gw6') netInfoItem.gw6 = v
+    else if (k === 'host-managed') netInfoItem.hostmanaged = v === '1'
+  }
+
+  return netInfoItem
 }
 
 /**
@@ -1567,7 +1605,7 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
         }
 
         Object.keys(config).forEach(key => {
-          if (key.match(/^(scsi|ide|sata|virtio)\d+$/) || key === 'rootfs' || key.match(/^mp\d+$/)) {
+          if (/^(scsi|ide|sata|virtio)\d+$/.exec(key) || key === 'rootfs' || /^mp\d+$/.exec(key)) {
             const diskStr = config[key]
 
             const parts = String(diskStr).split(',')
@@ -1580,7 +1618,7 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
             // real `vm-<vmid>-cloudinit` volume, so it is not a CD-ROM at all and
             // must not be offered the ISO editor (issue #735 recette).
             const isCloudInit = /vm-\d+-cloudinit(\.\w+)?$/.test(parts[0])
-            const isMountpoint = key === 'rootfs' || key.match(/^mp\d+$/)
+            const isMountpoint = key === 'rootfs' || /^mp\d+$/.exec(key)
             const mountpointMatch = isMountpoint ? diskStr.match(/mp=([^,]+)/) : null
 
             disksInfo.push({
@@ -1612,37 +1650,8 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
         })
 
         Object.keys(config).forEach(key => {
-          if (key.match(/^net\d+$/)) {
-            const netStr = config[key]
-
-            const parts = String(netStr).split(',')
-            const netInfoItem: any = { id: key, rawValue: String(netStr) }
-
-            parts.forEach(part => {
-              const [k, v] = part.split('=')
-
-              // Common to QEMU and LXC
-              if (k === 'bridge') netInfoItem.bridge = v
-              else if (k === 'tag') netInfoItem.tag = Number(v)
-              else if (k === 'firewall') netInfoItem.firewall = v === '1'
-              else if (k === 'link_down') netInfoItem.linkDown = v === '1'
-              else if (k === 'rate') netInfoItem.rate = Number(v)
-              else if (k === 'mtu') netInfoItem.mtu = Number(v)
-              // QEMU-only
-              else if (k === 'queues') netInfoItem.queues = Number(v)
-              else if (QEMU_NIC_MODELS.has(k)) {
-                netInfoItem.model = k
-                netInfoItem.macaddr = v
-              }
-              // LXC-only
-              else if (k === 'name') netInfoItem.name = v
-              else if (k === 'hwaddr') netInfoItem.macaddr = v
-              else if (k === 'ip') netInfoItem.ip = v
-              else if (k === 'gw') netInfoItem.gw = v
-              else if (k === 'ip6') netInfoItem.ip6 = v
-              else if (k === 'gw6') netInfoItem.gw6 = v
-              else if (k === 'host-managed') netInfoItem.hostmanaged = v === '1'
-            })
+          if (/^net\d+$/.exec(key)) {
+            const netInfoItem = parseGuestNic(key, config[key])
 
             networkInfo.push(netInfoItem)
           }
@@ -1650,7 +1659,7 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
 
         // Parse unused disks (unused0, unused1, ...)
         Object.keys(config).forEach(key => {
-          if (key.match(/^unused\d+$/)) {
+          if (/^unused\d+$/.exec(key)) {
             disksInfo.push({
               id: key,
               storage: String(config[key]).split(':')[0] || 'unknown',
@@ -1667,7 +1676,7 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
           const val = String(config[key])
           if (/^efidisk\d+$/.test(key)) {
             const storagePart = val.split(',')[0].split(':')
-            const sizeMatch = val.match(/(?:^|,)size=(\d+(?:\.\d+)?[KMGT]?)/i)
+            const sizeMatch = /(?:^|,)size=(\d+(?:\.\d+)?[KMGT]?)/i.exec(val)
             disksInfo.push({
               id: key,
               storage: storagePart[0] || 'unknown',
@@ -1679,7 +1688,7 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
             })
           } else if (/^tpmstate\d+$/.test(key)) {
             const storagePart = val.split(',')[0].split(':')
-            const versionMatch = val.match(/version=v(\d+\.\d+)/)
+            const versionMatch = /version=v(\d+\.\d+)/.exec(val)
             disksInfo.push({
               id: key,
               storage: storagePart[0] || 'unknown',
@@ -1717,8 +1726,7 @@ return Number.isFinite(num) ? num.toFixed(2) : String(v)
               rawValue: val,
             })
           } else if (/^audio\d+$/.test(key)) {
-            const deviceMatch = val.match(/device=([^,]+)/)
-            const driverMatch = val.match(/driver=([^,]+)/)
+            const deviceMatch = /device=([^,]+)/.exec(val)
             otherHardwareInfo.push({
               id: key,
               type: 'audio',

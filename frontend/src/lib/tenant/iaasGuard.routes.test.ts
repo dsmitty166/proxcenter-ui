@@ -80,6 +80,7 @@ vi.mock("@/lib/api-tokens/routeGuard", () => ({ withPublicApiGuard: (_id: unknow
 
 /** Paths relative to src/app/api/v1/connections. */
 const DENIED_FILES = [
+  "[id]/usage/route.ts",
   "[id]/check/route.ts",
   "[id]/cluster/route.ts",
   "[id]/cluster/config/route.ts",
@@ -130,6 +131,10 @@ const DENIED_FILES = [
   "[id]/nodes/[node]/upgrade/reboot/route.ts",
   "[id]/replicable-vms/route.ts",
   "[id]/replication-storages/route.ts",
+  "[id]/log-collection/route.ts",
+  "[id]/log-collection/preflight/route.ts",
+  "[id]/log-collection/check/route.ts",
+  "[id]/log-collection/nodes/[node]/retry/route.ts",
   "[id]/test-ssh/route.ts",
   "[id]/version/route.ts",
 ]
@@ -190,6 +195,7 @@ const VDC_SCOPED: Record<string, string> = {
   "[id]/snapshots/route.ts": "guest visibility of the session",
   "[id]/storage/[storage]/route.ts": "owner of the cluster only",
   "[id]/nodes/[node]/storage-scan/route.ts": "owner of the cluster only",
+  "[id]/nodes/[node]/san-luns/route.ts": "owner of the cluster only",
   "[id]/tag-access/route.ts": "tag policy of the caller's guests",
 }
 

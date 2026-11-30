@@ -14,11 +14,12 @@ import { nanoid } from "nanoid"
 import { prisma } from "@/lib/db/prisma"
 import { normalizeRoleId, readGroupsClaim } from "./groupMapping"
 import { resolveOidcGrants, toRoleId, type OidcConfig } from "./oidc"
-import { auditOidcLinkRefusal, OIDC_LINK_REFUSED, type OidcLinkRefusal } from "./oidcLinking"
+import { auditOidcLinkRefusal, OIDC_GROUP_REQUIRED, OIDC_LINK_REFUSED, type OidcLinkRefusal } from "./oidcLinking"
 import { syncProviderGrants, type ProviderGrantRow } from "./roleSync"
 import { confineTenantGrants, isEmailDomainAllowed, TENANT_DEFAULT_ROLE_ID, tenantRoleRefSelect, tenantRoleRefusal } from "./tenantOidc"
 import { loadVdcScopes, toProviderGrantRows } from "./vdcScope"
 import { isSessionTenantDisabled } from "./jwtContext"
+import { isServiceAccountEmail } from "@/lib/service-accounts"
 
 /** The NextAuth user object the callback fills in for the JWT. */
 type SignInUser = { id: string; email?: string | null; name?: string | null; role?: unknown; authProvider?: unknown }
@@ -89,6 +90,7 @@ export async function signInWithTenantConnection(params: {
   const email = String(profile[config.claimEmail] || profile.email || "").toLowerCase().trim()
   const name = String(profile[config.claimName] || profile.name || email)
   if (!sub || !email) return false
+  if (isServiceAccountEmail(email)) return refuse(email, "service_account", tenantId)
 
   const { groups, groupsClaimIsArray } = readGroupsClaim(profile, config.claimGroups)
   const refs = await loadReferences(config)
@@ -97,6 +99,13 @@ export async function signInWithTenantConnection(params: {
   const rows = await resolveTenantGrantRows(config, groups, groupsClaimIsArray, refs)
 
   if (!isEmailDomainAllowed(email, config.allowedDomains)) return refuse(email, "email_domain_not_allowed", tenantId)
+
+  // A mapped group is required: a row the tenant cannot grant does not count,
+  // so only the rows that really grant something let the user in.
+  if (config.requireGroup && !rows?.length) {
+    await auditOidcLinkRefusal(email, "no_mapped_group", tenantId)
+    return `/login?error=${OIDC_GROUP_REQUIRED}`
+  }
 
   const existing = await prisma.user.findFirst({
     where: { oidcConnectionId: tenantId, oidcSub: sub },

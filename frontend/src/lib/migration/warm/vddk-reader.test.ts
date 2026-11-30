@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { buildJobReaderSweepCmd, buildNbdConnectCmd, buildReaderTeardownCmd, nbdAttachError, startVddkReader, stopVddkReader, VDDK_ATTACH_TIMEOUT_MS, VDDK_LAUNCH_TIMEOUT_MS } from "./vddk-reader"
+import { buildJobReaderSweepCmd, buildNbdConnectCmd, buildReaderTeardownCmd, nbdAttachError, startVddkReader, stopVddkReader, withReaderLog, VDDK_ATTACH_TIMEOUT_MS, VDDK_LAUNCH_TIMEOUT_MS } from "./vddk-reader"
 import type { VddkOpts } from "./vddk-cmd"
 
 // Mock only executeSSH; keep the real shellEscape (vddk-cmd uses it transitively).
@@ -60,7 +60,7 @@ describe("pure builders", () => {
     const c = buildReaderTeardownCmd({ nbdDev: "/dev/nbd3", sock: "/tmp/v.sock", pwFile: "/tmp/pw", logFile: "/tmp/v.log" })
     expect(c).toContain("/tmp/v.log")
     const lastLine = c.split("\n").at(-1)
-    expect(lastLine).toMatch(/rm -f '\/tmp\/v\.sock' '\/tmp\/pw' '\/tmp\/v\.log'$/)
+    expect(lastLine).toMatch(/rm -f '\/tmp\/v\.sock' '\/tmp\/v\.sock\.rate' '\/tmp\/pw' '\/tmp\/v\.log'$/)
     expect(lastLine).toContain("pkill -f '[n]bdkit.*/tmp/v.sock'")
   })
   it("omits the device detach when no device was allocated (attach failed before a device was chosen)", () => {
@@ -71,7 +71,7 @@ describe("pure builders", () => {
     expect(c).not.toContain("nbd_release_holders")
     // nbdkit and temp files are still cleaned up.
     expect(c).toContain("pkill -f '[n]bdkit.*/tmp/v.sock'")
-    expect(c).toContain("rm -f '/tmp/v.sock' '/tmp/pw'")
+    expect(c).toContain("rm -f '/tmp/v.sock' '/tmp/v.sock.rate' '/tmp/pw'")
   })
   it("quotes a socket path holding shell characters and detaches only a real /dev/nbdN", () => {
     const sock = "/tmp/v $(touch /tmp/pwned) `id`.sock"
@@ -80,7 +80,7 @@ describe("pure builders", () => {
     expect(c).not.toContain("nbd-client -d")
     expect(c).not.toContain("reboot")
     expect(c).toContain(`pkill -f '[n]bdkit.*${sock}'`)
-    expect(c).toContain(`rm -f '${sock}' '/tmp/pw'`)
+    expect(c).toContain(`rm -f '${sock}' '${sock}.rate' '/tmp/pw'`)
     expect(buildNbdConnectCmd(sock)).toContain(`nbd-client -unix '${sock}' /dev/nbd$i`)
   })
 })
@@ -105,7 +105,9 @@ describe("startVddkReader", () => {
     // The launch call writes the password (no trailing newline) and backgrounds nbdkit to a log file.
     const launchCmd = mockSSH.mock.calls[0][2] as string
     expect(launchCmd).toContain("printf '%s'")
-    expect(launchCmd).toContain("nohup nbdkit -f -r -U '/tmp/v.sock' --filter=retry vddk")
+    expect(launchCmd).toContain("nohup nbdkit -f -r -U '/tmp/v.sock' --filter=rate --filter=retry vddk")
+    // A rate file left by an earlier reader on the same socket must not cap this one.
+    expect(launchCmd).toContain("rm -f '/tmp/v.sock' '/tmp/v.sock.rate';")
     expect(launchCmd).not.toContain("\ns3cr3t\n") // password not heredoc'd raw
     // The device-attach call uses the free-device connect builder.
     const connectCmd = mockSSH.mock.calls[3][2] as string
@@ -155,7 +157,7 @@ describe("startVddkReader", () => {
     expect(mockSSH.mock.calls[0][3]).toBe(VDDK_LAUNCH_TIMEOUT_MS)
     const teardown = String(mockSSH.mock.calls[1][2])
     expect(teardown).toContain("pkill -f '[n]bdkit.*/tmp/v.sock'")
-    expect(teardown).toContain("rm -f '/tmp/v.sock' '/tmp/pw' '/tmp/v.sock.log'")
+    expect(teardown).toContain("rm -f '/tmp/v.sock' '/tmp/v.sock.rate' '/tmp/pw' '/tmp/v.sock.log'")
     // no device was attached, so none is detached
     expect(teardown).not.toContain("nbd-client -d")
     expect(mockSSH).toHaveBeenCalledTimes(2)
@@ -244,5 +246,37 @@ describe("buildJobReaderSweepCmd", () => {
     expect(buildJobReaderSweepCmd("a*")).toBeNull()
     expect(buildJobReaderSweepCmd("a b")).toBeNull()
     expect(buildJobReaderSweepCmd("a/../b")).toBeNull()
+  })
+})
+
+describe("withReaderLog", () => {
+  const handle = { nbdDev: "/dev/nbd0", sock: "/tmp/v.sock", pwFile: "/tmp/pw", logFile: "/tmp/v.sock.log" }
+  beforeEach(() => mockSSH.mockReset())
+
+  it("adds each distinct nbdkit error line to a failed copy, read before the teardown removes the log", async () => {
+    const line = "nbdkit: vddk[1]: error: VixDiskLib_Read: Unknown error"
+    mockSSH.mockResolvedValue({ success: true, output: `${line}\nnbdkit: debug: retry\n${line}\n` })
+    const cause = new Error("block apply failed on disk 2: dd: error reading '/dev/nbd0': Input/output error")
+    const e = await withReaderLog("conn", "10.99.99.201", handle, cause) as Error
+    expect(e.message).toBe(`${cause.message} | nbdkit log: ${line}`)
+    expect(e.cause).toBe(cause)
+    expect(mockSSH.mock.calls[0][2]).toBe("tail -n 40 '/tmp/v.sock.log' 2>/dev/null")
+  })
+
+  it("returns the error as it is when the log holds no error line or could not be read", async () => {
+    const cause = new Error("block apply failed on disk 1: SSH connection timeout (43200s)")
+    mockSSH.mockResolvedValue({ success: true, output: "nbdkit: debug: starting\n" })
+    expect(await withReaderLog("conn", "10.99.99.201", handle, cause)).toBe(cause)
+    mockSSH.mockResolvedValue({ success: false, error: "Exit code 1" })
+    expect(await withReaderLog("conn", "10.99.99.201", handle, cause)).toBe(cause)
+  })
+
+  it("reads nothing for a cancellation, a reader without a log, or a non-Error", async () => {
+    const cancelled = new Error("Migration cancelled")
+    expect(await withReaderLog("conn", "10.99.99.201", handle, cancelled)).toBe(cancelled)
+    const failed = new Error("x")
+    expect(await withReaderLog("conn", "10.99.99.201", { ...handle, logFile: undefined }, failed)).toBe(failed)
+    expect(await withReaderLog("conn", "10.99.99.201", handle, "boom")).toBe("boom")
+    expect(mockSSH).not.toHaveBeenCalled()
   })
 })

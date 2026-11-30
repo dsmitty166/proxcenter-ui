@@ -31,13 +31,14 @@ describe('scope to permission resolver (spec section 7)', () => {
     expect(SCOPE_DEFINITIONS['ipam:read']).toEqual(['sdn.vnet.view'])
     expect(SCOPE_DEFINITIONS['rbac:read']).toEqual(['admin.rbac.view'])
     expect(SCOPE_DEFINITIONS['users:read']).toEqual(['admin.users.view'])
-    expect(READ_SCOPE_IDS).toHaveLength(12)
+    expect(SCOPE_DEFINITIONS['identity:read']).toEqual(['admin.apitokens.view', 'admin.settings.view'])
+    expect(READ_SCOPE_IDS).toHaveLength(13)
     expect(Object.keys(READ_SCOPE_DEFINITIONS)).toEqual(READ_SCOPE_IDS)
   })
 
-  it('offers 29 scopes: 12 read and 17 write', () => {
-    expect(ALL_SCOPE_IDS).toHaveLength(29)
-    expect(WRITE_SCOPE_IDS).toHaveLength(17)
+  it('offers 32 scopes: 13 read and 19 write', () => {
+    expect(ALL_SCOPE_IDS).toHaveLength(32)
+    expect(WRITE_SCOPE_IDS).toHaveLength(19)
     expect(ALL_SCOPE_IDS).toEqual([...READ_SCOPE_IDS, ...WRITE_SCOPE_IDS])
     expect(Object.keys(SCOPE_DEFINITIONS)).toEqual(ALL_SCOPE_IDS)
   })
@@ -45,7 +46,7 @@ describe('scope to permission resolver (spec section 7)', () => {
   // Issue #1360: the admin reads are creator-checked like a write scope, and
   // map only the read-only children of the admin rights.
   it('checks the creator of exactly the admin read scopes, and of every write scope', () => {
-    expect(CREATOR_CHECKED_READ_SCOPE_IDS).toEqual(['tenants:read', 'vdcs:read', 'ipam:read', 'rbac:read', 'users:read'])
+    expect(CREATOR_CHECKED_READ_SCOPE_IDS).toEqual(['tenants:read', 'vdcs:read', 'ipam:read', 'rbac:read', 'users:read', 'identity:read'])
     for (const id of CREATOR_CHECKED_READ_SCOPE_IDS) expect(isCreatorCheckedScope(id), id).toBe(true)
     for (const id of WRITE_SCOPE_IDS) expect(isCreatorCheckedScope(id), id).toBe(true)
     for (const id of ['vms:read', 'nodes:read', 'reports:read']) expect(isCreatorCheckedScope(id), id).toBe(false)
@@ -117,6 +118,7 @@ describe('scope to permission resolver (spec section 7)', () => {
       'vms:snapshot': ['vm.view', 'connection.view', 'vm.snapshot'],
       'vms:migrate': ['vm.view', 'connection.view', 'vm.migrate'],
       'vms:delete': ['vm.view', 'connection.view', 'vm.delete'],
+      'vms:nic': ['vm.view', 'connection.view', 'vm.config.nic.mac', 'vm.config.nic.vlan'],
       'backups:write': [
         'backup.view', 'connection.view', 'backup.job.view', 'backup.job.create', 'backup.job.edit',
         'backup.job.delete', 'backup.job.run', 'vm.backup',
@@ -138,7 +140,17 @@ describe('scope to permission resolver (spec section 7)', () => {
       'tenants:write': ['admin.tenants.view', 'admin.tenants'],
       'users:write': ['admin.users.view', 'admin.users'],
       'rbac:write': ['admin.rbac.view', 'admin.rbac'],
+      'identity:write': ['admin.apitokens.view', 'admin.apitokens', 'admin.settings.view', 'admin.settings.identity'],
     })
+  })
+
+  it('vms:nic is the one write scope that carries the NIC mac and vlan keys (roadmap#265)', () => {
+    expect(WRITE_SCOPE_DEFINITIONS['vms:nic']).toEqual(['vm.view', 'connection.view', 'vm.config.nic.mac', 'vm.config.nic.vlan'])
+    const carriers = Object.entries(WRITE_SCOPE_DEFINITIONS)
+      .filter(([, keys]) => keys.some(k => k === 'vm.config.nic.mac' || k === 'vm.config.nic.vlan'))
+      .map(([scope]) => scope)
+    expect(carriers).toEqual(['vms:nic'])
+    expect(isCreatorCheckedScope('vms:nic')).toBe(true)
   })
 
   it('write scopes never bundle automation, console or NIC mac/vlan keys, and admin keys only in the admin write scopes', () => {
@@ -150,6 +162,8 @@ describe('scope to permission resolver (spec section 7)', () => {
       'tenants:write': ['admin.tenants.view', 'admin.tenants'],
       'users:write': ['admin.users.view', 'admin.users'],
       'rbac:write': ['admin.rbac.view', 'admin.rbac'],
+      // Service accounts, their tokens and the tenant IdP connections (issue #1404).
+      'identity:write': ['admin.apitokens.view', 'admin.apitokens', 'admin.settings.view', 'admin.settings.identity'],
     }
     expect(Object.keys(ADMIN_KEYS)).toEqual([...ADMIN_WRITE_SCOPE_IDS])
     const allowedAdmin = (scope: string, key: string) => (ADMIN_KEYS[scope] ?? []).includes(key)
@@ -160,10 +174,11 @@ describe('scope to permission resolver (spec section 7)', () => {
       key === 'node.console' ||
       key === 'vm.config.nic.mac' ||
       key === 'vm.config.nic.vlan'
+    const allowedNic = (scope: string, key: string) => scope === 'vms:nic' && key.startsWith('vm.config.nic.')
 
     for (const [scope, keys] of Object.entries(WRITE_SCOPE_DEFINITIONS)) {
       for (const key of keys) {
-        expect(forbidden(key) && !allowedAdmin(scope, key), `write scope ${scope} bundles forbidden key ${key}`).toBe(false)
+        expect(forbidden(key) && !allowedAdmin(scope, key) && !allowedNic(scope, key), `write scope ${scope} bundles forbidden key ${key}`).toBe(false)
       }
     }
   })
@@ -186,7 +201,7 @@ describe('scope to permission resolver (spec section 7)', () => {
   })
 
   it('the admin write scopes are the fleet scopes, and readsAdminData covers them with the admin read scopes', () => {
-    expect([...ADMIN_WRITE_SCOPE_IDS]).toEqual(['vdcs:write', 'tenants:write', 'users:write', 'rbac:write'])
+    expect([...ADMIN_WRITE_SCOPE_IDS]).toEqual(['vdcs:write', 'tenants:write', 'users:write', 'rbac:write', 'identity:write'])
     expect([...FLEET_SCOPE_IDS]).toEqual([...ADMIN_WRITE_SCOPE_IDS])
     for (const id of ADMIN_WRITE_SCOPE_IDS) {
       expect(isWriteScope(id), id).toBe(true)

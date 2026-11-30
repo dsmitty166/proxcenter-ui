@@ -34,8 +34,10 @@ import { MigrateVmDialog, CrossClusterMigrateParams } from '@/components/Migrate
 import { CloneVmDialog } from '@/components/hardware/CloneVmDialog'
 import { usedVmidsOnConnection, nextVmidOnConnection } from '@/components/hardware/utils'
 import { crossClusterMigrate } from '@/lib/migration/crossClusterMigrate'
-import { startTrackedMigration } from '@/lib/migration/guestMigrateClient'
+import { openTaskViewer } from '@/lib/tasks/taskViewer'
+import { startPlannedMigration } from '@/lib/migration/guestMigrateClient'
 import { useTaskTracker } from '@/hooks/useTaskTracker'
+import { useToast } from '@/contexts/ToastContext'
 import HostDrainDialog from '@/components/HostDrainDialog'
 import CephNooutOption from '@/components/ceph/CephNooutOption'
 import { useCephNoout } from '@/hooks/useCephNoout'
@@ -178,8 +180,8 @@ export interface TreeDialogsProps {
   setUnlockErrorDialog: React.Dispatch<React.SetStateAction<{ open: boolean; error: string; hint?: string }>>
 
   // Shell dialog
-  shellDialog: { open: boolean; connId: string; node: string; loading: boolean; data: any | null; error: string | null }
-  setShellDialog: React.Dispatch<React.SetStateAction<{ open: boolean; connId: string; node: string; loading: boolean; data: any | null; error: string | null }>>
+  shellDialog: { open: boolean; connId: string; node: string; loading: boolean; data: any; error: string | null }
+  setShellDialog: React.Dispatch<React.SetStateAction<{ open: boolean; connId: string; node: string; loading: boolean; data: any; error: string | null }>>
 
   // Tag management dialog
   tagDialog: { type: 'connection' | 'host'; entityId: string; connId?: string; node?: string; name: string; nodeStatus?: string; nodeMaintenance?: string; clusterNodes?: { status?: string }[] } | null
@@ -233,6 +235,7 @@ export interface TreeDialogsProps {
 export default function TreeDialogs(props: TreeDialogsProps) {
   const t = useTranslations()
   const { trackTask } = useTaskTracker()
+  const toast = useToast()
   // Leaving maintenance: the per-host Ceph noout set on entry is removed
   // once ha-manager has let the node go (ui#1164).
   const exitNoout = useCephNoout({
@@ -874,22 +877,38 @@ export default function TreeDialogs(props: TreeDialogsProps) {
           vmid={migrateTarget.vmid}
           vmStatus={migrateTarget.status || 'unknown'}
           vmType={migrateTarget.type as 'qemu' | 'lxc'}
-          onMigrate={async (targetNode, online, targetStorage, withLocalDisks) => {
+          onMigrate={async (targetNode, online, targetStorage, withLocalDisks, moveFirst) => {
             // Migration intra-cluster
             // #926: followed to its end, which toasts the outcome with the reason.
-            await startTrackedMigration(
+            // #1402: an HA-managed guest has its disks moved first, then is migrated.
+            const name = migrateTarget.name || `VM ${migrateTarget.vmid}`
+            const migrateDescription = `${name}: ${t('vmActions.migrate')}`
+            const moveDescription = (disk: string) => `${name}: ${t('vmActions.moveDiskBeforeMigrate', { disk, storage: targetStorage || '' })}`
+            const { upid, first } = await startPlannedMigration(
               trackTask,
               migrateTarget,
-              { target: targetNode, online, targetstorage: targetStorage, 'with-local-disks': withLocalDisks },
-              { description: `${migrateTarget.name || `VM ${migrateTarget.vmid}`}: ${t('vmActions.migrate')}`, onDone: () => setReloadTick(x => x + 1) },
+              { target: targetNode, online, targetStorage, withLocalDisks, moveFirst },
+              {
+                migrateDescription,
+                moveDescription,
+                onDone: () => setReloadTick(x => x + 1),
+                onRequestError: message => toast.error(t('vmActions.migrateAfterMoveRefused', { error: message })),
+              },
             )
+            openTaskViewer({
+              upid,
+              connectionId: migrateTarget.connId,
+              description: first === 'move' && moveFirst?.[0] ? moveDescription(moveFirst[0]) : migrateDescription,
+            })
             setMigrateDialogOpen(false)
             setMigrateTarget(null)
             setReloadTick(x => x + 1)
           }}
           onCrossClusterMigrate={async (params: CrossClusterMigrateParams) => {
             const { connId, node, type, vmid } = migrateTarget
-            await crossClusterMigrate({ connId, node, type, vmid }, params)
+            const { upid, taskConnectionId, startError } = await crossClusterMigrate({ connId, node, type, vmid }, params)
+            if (startError) toast.warning(t('hardware.crossCluster.handover.startFailed', { error: startError }))
+            openTaskViewer({ upid, connectionId: taskConnectionId, description: `${migrateTarget.name || `VM ${vmid}`}: ${t('vmActions.migrate')} (cross-cluster)` })
             setMigrateDialogOpen(false)
             setMigrateTarget(null)
             setReloadTick(x => x + 1)
