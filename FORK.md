@@ -13,6 +13,7 @@ It is built so that **upstream releases merge in cleanly**: the fork's code live
 | `oidc` | OIDC / SSO sign-in and settings | Feature switch only (upstream's OIDC runs entirely in the frontend). |
 | `syslog_forwarding` | Audit log forwarding to syslog / SIEM | Feature switch only. |
 | `compliance` | Compliance page: hardening checks and ISO 27001 / NIST 800-171 / CMMC framework assessments | Feature switch. The PDF report download stays unavailable: it needs upstream's WeasyPrint service. |
+| `cross_cluster_migration` | The Cross-cluster tab of the Migrate dialog: move a VM to another connected Proxmox cluster (Proxmox `remote_migrate`), its preflight checks, and the no-copy handover over shared storage | Feature switch only. Upstream gates it in the dialog alone; the `remote-migrate` routes talk to Proxmox directly. Two orchestrator calls on the way have Community fallbacks: post-migration SSH cleanup falls back to direct SSH (configure SSH on both connections), and the Site Recovery warning in the preflight stays silent. Proxmox's own requirements apply (the target connection's API token is handed to `remote_migrate`; the dialog's preflight reports the rest). |
 
 Features are switched on with the `PROXCENTER_FORK_FEATURES` environment variable (comma separated). Unset, the fork behaves exactly like upstream Community. Only the ids above are accepted: everything else Enterprise offers (DRS, alerts and notifications, reports, rolling updates, site recovery, change tracking, CVE scanner, flows, firewall pages, …) needs the closed orchestrator and is ignored if listed.
 
@@ -32,7 +33,7 @@ Features are switched on with the `PROXCENTER_FORK_FEATURES` environment variabl
 docker compose -f docker-compose.community.yml -f docker-compose.fork.yml up -d
 ```
 
-`docker-compose.fork.yml` swaps in the fork's image, built by `fork-image.yml` into this repository's GitHub Container Registry. Set `FORK_IMAGE` in `.env` (e.g. `ghcr.io/<owner, lower-case>/proxcenter-frontend-fork:main`; a private package needs `docker login ghcr.io` with a `read:packages` token on the host). It also sets `PROXCENTER_FORK_FEATURES` (default `ldap,rbac,syslog_forwarding,compliance`; add `oidc` if you use it).
+`docker-compose.fork.yml` swaps in the fork's image, built by `fork-image.yml` into this repository's GitHub Container Registry. Set `FORK_IMAGE` in `.env` (e.g. `ghcr.io/<owner, lower-case>/proxcenter-frontend-fork:main`; a private package needs `docker login ghcr.io` with a `read:packages` token on the host). It also sets `PROXCENTER_FORK_FEATURES` (default `ldap,rbac,syslog_forwarding,compliance,cross_cluster_migration`; add `oidc` if you use it).
 
 ## Hooks in upstream files
 
@@ -71,7 +72,8 @@ Before merging a sync PR, **Fork CI must be green**. A clean git merge does not 
 
 - `hooks.test.ts`: every hook is still in place, every upstream file that calls the orchestrator's LDAP endpoints goes through the hook, and every hooked file keeps its upstream tests in the fork run;
 - `gates.test.ts`, `ldap-flow.test.ts`: the hooks still change the behaviour, through upstream's own code;
-- `features.test.ts`: every switchable id is still an upstream feature id.
+- `features.test.ts`: every switchable id is still an upstream feature id;
+- `crossCluster.test.ts`: cross-cluster migration is still gated on the feature (never on the edition) and its orchestrator calls still fall back.
 
 Resolving a conflict by hand:
 

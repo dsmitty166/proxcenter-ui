@@ -3,6 +3,7 @@
 // FORK: which Enterprise-gated features this fork switches on for a Community
 // deployment. Read from the PROXCENTER_FORK_FEATURES environment variable, a
 // comma separated list, e.g. "ldap,rbac,syslog_forwarding,compliance".
+// "cross_cluster_migration" is accepted too.
 //
 // Only features whose code runs entirely inside this frontend are accepted (see
 // FORK.md). Anything else is ignored with a warning: switching on a feature
@@ -18,6 +19,7 @@ export const SUPPORTED_FORK_FEATURES = [
   "oidc",
   "syslog_forwarding",
   "compliance",
+  "cross_cluster_migration",
 ] as const
 
 export type ForkFeatureId = (typeof SUPPORTED_FORK_FEATURES)[number]
