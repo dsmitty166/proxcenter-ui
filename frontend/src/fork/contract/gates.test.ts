@@ -67,6 +67,16 @@ describe("server-side feature guard (requireFeature)", () => {
     expect(await requireFeature("syslog_forwarding")).toBeNull()
     expect((await requireFeature("drs"))?.status).toBe(403)
   })
+
+  it.each(["vmware_migration", "multi_tenancy", "white_label", "platform_status", "ai_insights", "ai_actions", "green_metrics", "task_center", "api_access"])(
+    "passes for %s once switched on, and not before",
+    async id => {
+      const { requireFeature } = await import("@/lib/auth/requireEnterprise")
+      expect((await requireFeature(id))?.status).toBe(403)
+      process.env[FORK_FEATURES_ENV] = id
+      expect(await requireFeature(id)).toBeNull()
+    },
+  )
 })
 
 describe("license status route", () => {

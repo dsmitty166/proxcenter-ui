@@ -3,7 +3,7 @@
 // FORK: which Enterprise-gated features this fork switches on for a Community
 // deployment. Read from the PROXCENTER_FORK_FEATURES environment variable, a
 // comma separated list, e.g. "ldap,rbac,syslog_forwarding,compliance".
-// "cross_cluster_migration" is accepted too.
+// Every id in SUPPORTED_FORK_FEATURES below is accepted.
 //
 // Only features whose code runs entirely inside this frontend are accepted (see
 // FORK.md). Anything else is ignored with a warning: switching on a feature
@@ -20,6 +20,17 @@ export const SUPPORTED_FORK_FEATURES = [
   "syslog_forwarding",
   "compliance",
   "cross_cluster_migration",
+  "vmware_migration",
+  "multi_tenancy",
+  "white_label",
+  "platform_status",
+  "ai_insights",
+  "ai_actions",
+  "green_metrics",
+  "task_center",
+  // Accepted but never in the compose default: upstream sells it as a
+  // separate add-on. Switch it on explicitly (see FORK.md).
+  "api_access",
 ] as const
 
 export type ForkFeatureId = (typeof SUPPORTED_FORK_FEATURES)[number]

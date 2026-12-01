@@ -3383,7 +3383,7 @@ return vm?.isCluster ?? false
                   />
 
                   {/* Green Score — Enterprise only, hidden for templates */}
-                  {isEnterprise && !data.isTemplate && connId && node && vmid && (
+                  {(isEnterprise || hasFeature(Features.GREEN_METRICS)) && !data.isTemplate && connId && node && vmid && ( // FORK: see FORK.md
                     <Box sx={{ flexShrink: 1, minWidth: 0, overflow: 'hidden' }}>
                       <GreenScoreCard
                         inline
