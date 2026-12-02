@@ -10,6 +10,7 @@ import { loadOrchestratorSshAccess } from "@/lib/orchestrator/sshCredentials"
 import { checkScopePermission, parseDrainScope, scopeError, scopeNode, scopeNodes } from "@/lib/hostDrain/scope"
 import { isConnectionNotFoundError } from "@/lib/connections/getConnection"
 import { withAudit } from "@/lib/audit/withAudit"
+import { forkOrchestratorFetch as fetch } from "@/fork/orchestrator/fetch" // FORK: see FORK.md
 
 export const runtime = "nodejs"
 

@@ -23,7 +23,17 @@ It is built so that **upstream releases merge in cleanly**: the fork's code live
 | `green_metrics` | Resources page (energy, CO₂, cost, forecasts, optimisation plan) and the Green Score of each VM | Feature switch, plus a hook for the Green Score card, which upstream gates on the edition. The PDF export stays unavailable: it needs upstream's WeasyPrint service. |
 | `task_center` | Task Center page and the jobs of the taskbar: VMware and other import jobs, with their logs and cancel | Feature switch, plus two hooks: upstream gates the job list on the edition. Rolling updates, DRS, drains and replication jobs never appear (orchestrator). |
 | `api_access` | Public API: scoped service-account tokens for monitoring and automation | Feature switch only. **Off by default**, even in `docker-compose.fork.yml`: upstream sells it as a separate add-on. Add it to `PROXCENTER_FORK_FEATURES` yourself. Tokens can only reach what runs in this frontend. |
-Features are switched on with the `PROXCENTER_FORK_FEATURES` environment variable (comma separated). Unset, the fork behaves exactly like upstream Community. Only the ids above are accepted: everything else Enterprise offers (DRS, alerts and notifications, reports, rolling updates, site recovery, change tracking, CVE scanner, flows, firewall pages, …) needs the closed orchestrator and is ignored if listed.
+Features are switched on with the `PROXCENTER_FORK_FEATURES` environment variable (comma separated). Unset, the fork behaves like upstream Community, plus the maintenance evacuation below. Only the ids above are accepted: everything else Enterprise offers (DRS, alerts and notifications, reports, rolling updates, site recovery, change tracking, CVE scanner, flows, firewall pages, …) needs the closed orchestrator and is ignored if listed.
+
+### Maintenance without the orchestrator
+
+Not a switch: whenever no orchestrator answers, the fork runs host drains (#248) itself, so **Enter maintenance** (with "Evacuate the guests"), **Migrate all VMs**, **Migrate selection**, group maintenance and the evacuation before a node reboot or shutdown work on Community. Upstream's routes keep every check (permissions, config, targets); only their call to the orchestrator is answered in-process (`frontend/src/fork/hostDrain/`).
+
+- **Placement** is simpler than upstream's engine: biggest guest first, to the node left with the lowest memory use, under the memory ceiling. No affinity rules and no network checks. Proxmox's own migration preconditions rule targets out (storage missing there) and refuse a running VM with a local device. A target you pick, for all guests or one by one, is used as is.
+- **Order**: the guests ProxCenter migrates go first, at most *Parallel migrations* at once (live for VMs, restart for containers, offline when stopped). Only when none is left on the node does it run `ha-manager crm-command node-maintenance enable` over SSH; Proxmox HA then moves the HA guests and the drain waits for them. A guest that cannot leave stops the drain short of maintenance (status *partial*).
+- **Cancel** starts nothing new; migrations already running finish.
+- Drains live in memory: restarting ProxCenter forgets them (running migrations still finish in Proxmox).
+- Every other orchestrator call of the Task Center fails quietly instead of logging an error on each poll.
 
 ### The LDAP implementation
 
@@ -59,6 +69,8 @@ Every change to an upstream file is listed here and checked by `frontend/src/for
 | `frontend/src/app/(dashboard)/operations/task-center/page.jsx` | `isEnterprise` through `forkEnterprise(…, 'task_center')` | The page gates its job list on the edition |
 | `frontend/src/components/TasksFooter.tsx` | same | The taskbar shows the same jobs |
 | `frontend/src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx` | Green Score card: `isEnterprise \|\| hasFeature(Features.GREEN_METRICS)` | The card is gated on the edition |
+| `frontend/src/app/api/v1/orchestrator/host-drains/route.ts`, `…/plan/route.ts`, `…/[id]/route.ts`, `…/[id]/cancel/route.ts` | `fetch` imported from `@/fork/orchestrator/fetch` | Host drains answered in-process without an orchestrator |
+| `frontend/src/app/api/v1/orchestrator/jobs/route.ts` | same | The Task Center lists those drains, and the other orchestrator calls fail quietly |
 | `frontend/package.json`, `package-lock.json` | `ldapts` dependency | The LDAP client |
 
 Everything else is new files: `frontend/src/fork/**`, `frontend/vitest.fork.config.mts`, `fork/test-ldap-server/`, `docker-compose.fork.yml`, `.github/workflows/fork-*.yml`, this file.
@@ -85,6 +97,7 @@ Before merging a sync PR, **Fork CI must be green**. A clean git merge does not 
 - `gates.test.ts`, `ldap-flow.test.ts`: the hooks still change the behaviour, through upstream's own code;
 - `features.test.ts`: every switchable id is still an upstream feature id;
 - `crossCluster.test.ts`: cross-cluster migration is still gated on the feature (never on the edition) and its orchestrator calls still fall back;
+- `hostDrain.test.ts`: maintenance evacuates a node through upstream's own drain routes with nothing on the orchestrator's port, and `hooks.test.ts` fails if a new upstream file calls the orchestrator's drains without the hook;
 - `switches.test.ts`: the other switch-only features have no edition gate and no orchestrator call without a fallback, and the compose default is every feature but `oidc` and `api_access`.
 
 Upstream has no test of the Task Center page or of `InventoryDetails.tsx`; their hooks name a fork test instead (`coveredBy` in `HOOKS`), `license.test.ts`, which tests `forkEnterprise` and the Green Score condition.
