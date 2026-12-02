@@ -8,6 +8,7 @@ import { DrainConfigError, sanitizeDrainConfig } from "@/lib/hostDrain/config"
 import { drainCluster, DrainTargetDenied, restrictDrainTargets } from "@/lib/hostDrain/access"
 import { checkScopePermission, parseDrainScope, scopeError, scopeNode, scopeNodes } from "@/lib/hostDrain/scope"
 import { isConnectionNotFoundError } from "@/lib/connections/getConnection"
+import { forkOrchestratorFetch as fetch } from "@/fork/orchestrator/fetch" // FORK: see FORK.md
 
 export const runtime = "nodejs"
 

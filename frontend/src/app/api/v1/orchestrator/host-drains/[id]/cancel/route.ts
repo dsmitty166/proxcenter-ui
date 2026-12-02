@@ -6,6 +6,7 @@ import { drainNodes, publicDrain } from "@/lib/hostDrain/access"
 import { getCurrentTenantId } from "@/lib/tenant"
 import { canMigrateConnections, getTenantInfrastructureScope } from "@/lib/tenant/infraScope"
 import { withAudit } from "@/lib/audit/withAudit"
+import { forkOrchestratorFetch as fetch } from "@/fork/orchestrator/fetch" // FORK: see FORK.md
 
 export const runtime = "nodejs"
 

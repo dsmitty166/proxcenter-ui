@@ -10,6 +10,28 @@ import { UPSTREAM_TESTS_OF_HOOKED_FILES } from "../testing/upstreamTests"
 const SRC = path.resolve(import.meta.dirname, "..", "..")
 const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), "utf8")
 
+const FORK_FETCH_IMPORT = /^import \{ forkOrchestratorFetch as fetch \} from "@\/fork\/orchestrator\/fetch"/m
+
+// Every upstream source file (tests and the fork excluded), read once for the scans below.
+// Reading the whole tree takes seconds on a busy runner: past vitest's 5 s default.
+const SCAN_TIMEOUT = 60_000
+let sources: Array<[string, string]> | null = null
+function upstreamSources(): Array<[string, string]> {
+  if (sources) return sources
+  const out: Array<[string, string]> = []
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name)
+      if (e.isDirectory()) { if (e.name !== "node_modules" && e.name !== "fork") walk(p); continue }
+      if (!/\.(ts|tsx|js|jsx)$/.test(e.name) || /\.test\./.test(e.name)) continue
+      out.push([path.relative(SRC, p), fs.readFileSync(p, "utf8")])
+    }
+  }
+  walk(SRC)
+  sources = out
+  return out
+}
+
 // `coveredBy`: for a hooked file upstream ships no test of, the fork test that
 // exercises the hook's logic instead.
 export const HOOKS: Array<{ file: string; must: RegExp[]; why: string; coveredBy?: string }> = [
@@ -65,6 +87,21 @@ export const HOOKS: Array<{ file: string; must: RegExp[]; why: string; coveredBy
     why: "the VM Green Score card shows when green_metrics is switched on",
     coveredBy: "src/fork/license.test.ts",
   },
+  ...[
+    "app/api/v1/orchestrator/host-drains/route.ts",
+    "app/api/v1/orchestrator/host-drains/plan/route.ts",
+    "app/api/v1/orchestrator/host-drains/[id]/route.ts",
+    "app/api/v1/orchestrator/host-drains/[id]/cancel/route.ts",
+  ].map(file => ({
+    file,
+    must: [FORK_FETCH_IMPORT],
+    why: "host drains (maintenance evacuation) run in-process without the orchestrator",
+  })),
+  {
+    file: "app/api/v1/orchestrator/jobs/route.ts",
+    must: [FORK_FETCH_IMPORT],
+    why: "the Task Center lists in-process drains and stops logging the missing orchestrator",
+  },
 ]
 
 describe("fork hooks are in place", () => {
@@ -74,21 +111,21 @@ describe("fork hooks are in place", () => {
   })
 
   it("no upstream LDAP call site still calls the orchestrator with plain fetch", () => {
-    const offenders: string[] = []
-    const walk = (dir: string) => {
-      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-        const p = path.join(dir, e.name)
-        if (e.isDirectory()) { if (e.name !== "node_modules" && e.name !== "fork") walk(p); continue }
-        if (!/\.(ts|tsx|js|jsx)$/.test(e.name) || /\.test\./.test(e.name)) continue
-        const s = fs.readFileSync(p, "utf8")
-        // Orchestrator calls only: the browser's fetch('/api/v1/auth/ldap/...') to our own API is fine.
-        if (/[^.\w]fetch\(\s*`\$\{ORCHESTRATOR_URL\}\/api\/v1\/auth\/ldap\//.test(s)) offenders.push(path.relative(SRC, p))
-      }
-    }
-    walk(SRC)
+    // Orchestrator calls only: the browser's fetch('/api/v1/auth/ldap/...') to our own API is fine.
+    const offenders = upstreamSources()
+      .filter(([, s]) => /[^.\w]fetch\(\s*`\$\{ORCHESTRATOR_URL\}\/api\/v1\/auth\/ldap\//.test(s))
+      .map(([f]) => f)
     // A new upstream LDAP endpoint would land here: hook it, or the fork's LDAP breaks silently.
     expect(offenders).toEqual([])
-  })
+  }, SCAN_TIMEOUT)
+
+  it("every upstream call to the orchestrator's host drains goes through the fork fetch", () => {
+    const offenders = upstreamSources()
+      .filter(([, s]) => /\$\{ORCHESTRATOR_URL\}\/api\/v1\/host-drains/.test(s) && !FORK_FETCH_IMPORT.test(s))
+      .map(([f]) => f)
+    // A new upstream drain endpoint or caller lands here: hook it, or maintenance breaks on Community.
+    expect(offenders).toEqual([])
+  }, SCAN_TIMEOUT)
 
   it("every hooked file keeps its upstream tests in the fork run", () => {
     for (const { file, coveredBy } of HOOKS) {

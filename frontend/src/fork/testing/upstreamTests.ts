@@ -12,4 +12,6 @@ export const UPSTREAM_TESTS_OF_HOOKED_FILES = [
   'src/app/api/v1/compliance/frameworks/route.test.ts',
   'src/lib/auth/communitySuperAdmin.test.ts',
   'src/components/TasksFooter*.test.tsx',
+  'src/app/api/v1/orchestrator/host-drains/**/*.test.ts',
+  'src/app/api/v1/orchestrator/jobs/*.test.ts',
 ]
