@@ -124,6 +124,12 @@ export const HOOKS: Array<{ file: string; must: RegExp[]; why: string; coveredBy
     must: [QUORUM_GUARD_IMPORT, /const unsafe = await forkQuorumGuard\(conn, node\)/],
     why: "the reboot after an update is refused when a two-node cluster would lose quorum",
   },
+  {
+    file: "app/(dashboard)/infrastructure/inventory/tabs/ClusterTabs.tsx",
+    must: [/^import AutoBalanceCard from '@\/fork\/autoBalance\/AutoBalanceCard'/m, /<AutoBalanceCard key=\{`ab-\$\{clusterConnId\}`\} connId=\{clusterConnId\} onChanged=\{\(\) => loadClusterHa\(clusterConnId\)\} \/>/],
+    why: "the Auto-balance card shows at the top of the cluster HA tab",
+    coveredBy: "src/fork/autoBalance/AutoBalanceCard.test.tsx",
+  },
 ]
 
 describe("fork hooks are in place", () => {

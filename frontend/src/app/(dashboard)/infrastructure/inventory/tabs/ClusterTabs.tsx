@@ -61,6 +61,7 @@ import CveTab from '@/components/CveTab'
 import ChangeTrackingTab from './ChangeTrackingTab'
 import CorosyncLinksCell from './CorosyncLinksCell'
 import AutoHaCard from './AutoHaCard'
+import AutoBalanceCard from '@/fork/autoBalance/AutoBalanceCard' // FORK: see FORK.md
 import ComplianceTab from '@/components/ComplianceTab'
 import DatacenterSettingsTab from '@/components/datacenter-settings'
 import MetricServerTab from '@/components/MetricServerTab'
@@ -1728,6 +1729,7 @@ export default function ClusterTabs(props: any) {
                       </Box>
                     ) : (
                       <Stack spacing={3}>
+                        <AutoBalanceCard key={`ab-${clusterConnId}`} connId={clusterConnId} onChanged={() => loadClusterHa(clusterConnId)} />{/* FORK: see FORK.md */}
                         <AutoHaCard key={clusterConnId} connId={clusterConnId} pveMajorVersion={clusterPveMajorVersion} haGroups={clusterHaGroups} />
 
                         {/* HA Status (quorum, master, lrm) */}

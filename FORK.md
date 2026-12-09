@@ -35,6 +35,18 @@ Not a switch: whenever no orchestrator answers, the fork runs host drains (#248)
 - Drains live in memory: restarting ProxCenter forgets them (running migrations still finish in Proxmox).
 - Every other orchestrator call of the Task Center fails quietly instead of logging an error on each poll.
 
+### Auto-balance
+
+Not a switch. On clusters running Proxmox VE 9.2 or later, an **Auto-balance** card at the top of the cluster's HA tab controls Proxmox's own load balancer (the CRS automatic rebalancing). Proxmox does the balancing, on CPU and memory together, about every 10 seconds; ProxCenter only writes its settings and chooses the guests (`frontend/src/fork/autoBalance/`).
+
+- **Switch**: on writes `ha=dynamic`, `ha-auto-rebalance=1` and the threshold to the cluster's `crs` option; off writes `ha-auto-rebalance=0`. Every other `crs` key is kept. Turning it off leaves the guests in HA.
+- **Sensitivity**: Low 30 % (Proxmox's default), Medium 20 % (used when switching on a cluster without a threshold of its own), High 10 %. A value set elsewhere shows as *Custom*.
+- **Guests**: Proxmox balances HA guests only, so a tick adds the guest to HA (`started`, or re-enables its balancing if it is already there); unticking removes it from HA, after a confirmation, and the guest keeps running. A guest that is powered off, a template, locked, or has a local disk, folder or device cannot be ticked. The server checks each guest again just before adding it, so one switched off in the meantime is not powered on.
+- **After an update**: entering maintenance moves the HA guests away, leaving it moves them back (Proxmox HA), and the balancer evens out the rest. Guests that are **not** ticked and that maintenance moved stay where they landed, as before.
+- **Qdevice check**: in a two-node cluster with HA guests, the node left running keeps quorum only with the qdevice's vote; without it, it reboots itself after 60 seconds and stops every guest. So ProxCenter refuses to enter maintenance (directly or through the evacuation), reboot, shut down, or run an update that reboots, while the qdevice is not connected; ticking guests is refused too. When Proxmox does not say (an API token without `Sys.Audit`), nothing is refused and the card shows *unknown*.
+- **Permissions**: the switch and sensitivity need `connection.manage` on the connection, the guests `node.manage`; provider tenant only; audited. The connection's API token needs `Sys.Modify` (settings) and `Sys.Console` (HA resources) on `/` in Proxmox.
+- **Auto-HA** (upstream's card just below) is unchanged: its *Sync now* adds every guest to HA as `started`, which also starts the powered-off ones. Use the Auto-balance picker instead.
+
 ### The LDAP implementation
 
 - Service-account bind (or anonymous when no bind DN), search under the Base DN with the user filter, then a bind as the user's DN with their password. Groups are read from the group attribute (`memberOf`), direct membership only.
@@ -75,9 +87,10 @@ Every change to an upstream file is listed here and checked by `frontend/src/for
 | `frontend/src/app/api/v1/connections/[id]/nodes/[node]/status/route.ts` | reboot and shutdown ask `forkQuorumGuard` | same |
 | `frontend/src/app/api/v1/connections/[id]/nodes/[node]/upgrade/route.ts` | an update with automatic reboot asks `forkQuorumGuard` | same |
 | `frontend/src/app/api/v1/connections/[id]/nodes/[node]/upgrade/reboot/route.ts` | the reboot after an update asks `forkQuorumGuard` | same |
+| `frontend/src/app/(dashboard)/infrastructure/inventory/tabs/ClusterTabs.tsx` | `<AutoBalanceCard>` above Auto-HA on the HA tab | The Auto-balance card |
 | `frontend/package.json`, `package-lock.json` | `ldapts` dependency | The LDAP client |
 
-Everything else is new files: `frontend/src/fork/**`, `frontend/vitest.fork.config.mts`, `fork/test-ldap-server/`, `docker-compose.fork.yml`, `.github/workflows/fork-*.yml`, this file.
+Everything else is new files: `frontend/src/fork/**`, `frontend/src/app/api/v1/fork/**`, `frontend/vitest.fork.config.mts`, `fork/test-ldap-server/`, `docker-compose.fork.yml`, `.github/workflows/fork-*.yml`, this file.
 
 ### Rules that keep merges clean
 
@@ -102,9 +115,10 @@ Before merging a sync PR, **Fork CI must be green**. A clean git merge does not 
 - `features.test.ts`: every switchable id is still an upstream feature id;
 - `crossCluster.test.ts`: cross-cluster migration is still gated on the feature (never on the edition) and its orchestrator calls still fall back;
 - `hostDrain.test.ts`: maintenance evacuates a node through upstream's own drain routes with nothing on the orchestrator's port, and `hooks.test.ts` fails if a new upstream file calls the orchestrator's drains without the hook;
+- `quorumGuard.test.ts`: maintenance, reboot, shutdown and an update that reboots are refused through upstream's own routes while a two-node HA cluster would lose quorum, and `hooks.test.ts` fails if a new upstream route reboots a node or enters maintenance without the check;
 - `switches.test.ts`: the other switch-only features have no edition gate and no orchestrator call without a fallback, and the compose default is every feature but `oidc` and `api_access`.
 
-Upstream has no test of the Task Center page or of `InventoryDetails.tsx`; their hooks name a fork test instead (`coveredBy` in `HOOKS`), `license.test.ts`, which tests `forkEnterprise` and the Green Score condition.
+Upstream has no test of the Task Center page, `InventoryDetails.tsx`, `ClusterTabs.tsx` or the node status route; their hooks name a fork test instead (`coveredBy` in `HOOKS`): `license.test.ts` (`forkEnterprise` and the Green Score condition), `AutoBalanceCard.test.tsx` and `quorumGuard.test.ts`.
 
 Resolving a conflict by hand:
 
