@@ -56,6 +56,7 @@ import { useMyVdcs } from '@/hooks/useMyVdcs'
 import { readVdcContextCookie } from '@/lib/vdc/contextCookie'
 import { describeVmLoadFailure, describeVmLoadTimeout, externalVmFetchTimeoutMs } from '@/lib/inventory/externalVmFetch'
 import { StatusIcon, NodeIcon, ClusterIcon } from './components/TreeIcons'
+import { ClusterIconWithQDevice, QDeviceTreeItem, qdeviceSelection } from '@/fork/qdevice/ui' // FORK: see FORK.md
 import { VmItem } from './components/VmItem'
 import TreeDialogs from './components/TreeDialogs'
 import { ContextMenuHeader, contextMenuPaperSx, MenuIcon } from './components/contextMenuParts'
@@ -436,6 +437,7 @@ function selectionFromItemId(itemId: string): InventorySelection | null {
   }
 
   if (!id) return null
+  if (type === 'qdevice') return qdeviceSelection(id) // FORK: see FORK.md
 
   if (type === 'cluster' || type === 'node' || type === 'vm' || type === 'storage' || type === 'pbs' || type === 'datastore' || type === 'ext' || type === 'ext-type' || type === 'extvm') {
     return { type: type as any, id } as InventorySelection
@@ -4034,7 +4036,7 @@ return (
                   enterDelay={1000} enterNextDelay={1000} placement="right" slotProps={tooltipSlotProps}
                 >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <ClusterIcon nodes={clu.nodes} />
+                  <ClusterIconWithQDevice connId={clu.connId} nodes={clu.nodes} />{/* FORK: see FORK.md */}
                   <span style={{ fontSize: 13 }}>{clu.name}</span>
                   {clu.cephHealth && clu.cephHealth !== 'HEALTH_OK' && (
                     <Box component="span" sx={{ display: 'flex', alignItems: 'center' }}>
@@ -4120,6 +4122,7 @@ return (
                   })}
                 </TreeItem>
               ))}
+              {!search.trim() && <QDeviceTreeItem connId={clu.connId} />}{/* FORK: see FORK.md */}
             </TreeItem>
           )
         })}
