@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
+import { PveApplicationError } from "@/lib/proxmox/client"
+
 import { quorumRefusal, readQdevice, type Pve } from "./quorum"
+
+/** What Proxmox answers when corosync-qdevice crashed and left its socket behind: configured, not voting. */
+const DAEMON_SILENT = new PveApplicationError("qdevice socket not answering", 500)
 
 const NODES = [{ type: "node", node: "a", status: "online" }, { type: "node", node: "b", status: "online" }]
 const HA = { type: "qemu", vmid: 100, node: "a", status: "running", hastate: "started" }
@@ -19,7 +24,9 @@ describe("readQdevice", () => {
     ["connected", { State: "Connected", Model: "Net" }, "connected"],
     ["anything else", { State: "Connect failed" }, "disconnected"],
     ["no qdevice", {}, "none"],
-    ["unreadable", new Error("403"), "unknown"],
+    ["daemon not answering", DAEMON_SILENT, "disconnected"],
+    ["no Sys.Audit", new PveApplicationError("Permission check failed", 403), "unknown"],
+    ["unreadable", new Error("fetch failed"), "unknown"],
   ])("%s", async (_n, answer, want) => {
     expect(await readQdevice(fake([], answer))).toBe(want)
   })
@@ -30,6 +37,7 @@ describe("quorumRefusal", () => {
     ["qdevice connected", [...NODES, HA], { State: "Connected" }, null],
     ["qdevice down", [...NODES, HA], { State: "Connect failed" }, /qdevice of this two-node cluster is not connected.*With a down, b would lose quorum/],
     ["no qdevice", [...NODES, HA], {}, /this two-node cluster has no qdevice/],
+    ["qdevice daemon not answering", [...NODES, HA], DAEMON_SILENT, /qdevice of this two-node cluster is not connected/],
     ["qdevice unreadable", [...NODES, HA], new Error("403"), null],
     ["no HA guest", NODES, {}, null],
     ["HA guest ignored", [...NODES, { ...HA, hastate: "ignored" }], {}, null],

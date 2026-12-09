@@ -9,14 +9,16 @@
 //
 // The check never throws and never refuses on what it cannot read: an API
 // token without Sys.Audit, or a Proxmox that does not answer, must not block
-// maintenance.
+// maintenance. One error is an answer, though: Proxmox's 500 for a qdevice
+// daemon that crashed and left its socket behind (see qdevice/status.ts).
 
 import { NextResponse } from "next/server"
 
 import type { PveConn } from "@/lib/connections/getConnection"
-import { pveFetch } from "@/lib/proxmox/client"
+import { pveFetch, PveApplicationError } from "@/lib/proxmox/client"
 
 import { haManaged, type ClusterRow } from "../hostDrain/placement"
+import { parseQDevice } from "../qdevice/status"
 
 /** A Proxmox API call, bound to one connection. Tests pass a fake. */
 export type Pve = <T>(path: string, init?: RequestInit) => Promise<T>
@@ -30,11 +32,12 @@ export type QdeviceState = "connected" | "disconnected" | "none" | "unknown"
 /** The qdevice as the node answering the API sees it. */
 export async function readQdevice(pve: Pve): Promise<QdeviceState> {
   try {
-    const status = await pve<Record<string, unknown> | null>("/cluster/config/qdevice")
-    if (!status || Object.keys(status).length === 0) return "none"
-    return status.State === "Connected" ? "connected" : "disconnected"
-  } catch {
-    return "unknown"
+    const qdevice = parseQDevice(await pve<unknown>("/cluster/config/qdevice"))
+    if (!qdevice) return "none"
+    return qdevice.state === "up" ? "connected" : "disconnected"
+  } catch (e) {
+    // Configured, and not voting.
+    return e instanceof PveApplicationError && e.statusCode === 500 ? "disconnected" : "unknown"
   }
 }
 
