@@ -100,8 +100,11 @@ describe("vmBlock", () => {
   it.each([
     ["a local device", { local_resources: ["hostpci0"] }, "local device (hostpci0)"],
     ["a local disk", { local_disks: [{ volid: "local-lvm:vm-1-disk-0" }] }, "local disk (local-lvm:vm-1-disk-0)"],
-    ["no node to go to", { not_allowed_nodes: { b: { unavailable_storages: ["x"] } } }, "cannot run on another node"],
+    ["no node to go to", { allowed_nodes: [], not_allowed_nodes: { b: { unavailable_storages: ["x"] } } }, "cannot run on another node"],
+    ["an HA rule keeps it off the other node", { allowed_nodes: [], not_allowed_nodes: { b: { "blocking-ha-resources": [{ sid: "vm:101", cause: "resource-affinity" }] } } }, "cannot run on another node"],
     ["nothing in the way", { local_resources: [], local_disks: [], not_allowed_nodes: {} }, null],
+    // What Proxmox really answers: every other node is listed, the allowed ones with an empty entry.
+    ["a running VM on shared storage", { running: 1, allowed_nodes: ["b"], not_allowed_nodes: { b: {} }, local_resources: [], local_disks: [] }, null],
   ])("%s", (_n, precheck, want) => {
     expect(vmBlock(precheck, ["b"])).toBe(want)
   })

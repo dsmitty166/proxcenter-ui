@@ -11,7 +11,7 @@ import type { ClusterRow } from "./placement"
 const GiB = 1024 ** 3
 
 /** A small Proxmox: guests move when their migrate task is polled, HA guests when maintenance is on. */
-function fakeCluster(rows: ClusterRow[], opts: { failVmid?: number; sshFails?: boolean; qdevice?: Record<string, string> } = {}) {
+function fakeCluster(rows: ClusterRow[], opts: { failVmid?: number; sshFails?: boolean; qdevice?: Record<string, string>; refused?: Record<string, object> } = {}) {
   const calls: string[] = []
   const ssh: string[] = []
   let clock = 0
@@ -40,7 +40,13 @@ function fakeCluster(rows: ClusterRow[], opts: { failVmid?: number; sshFails?: b
         tasks.set(upid, { vmid, target })
         return upid as T
       }
-      if (migrate) return { local_resources: [], not_allowed_nodes: {} } as T
+      if (migrate) {
+        // As Proxmox answers: every other node in not_allowed_nodes, an allowed one with an empty entry.
+        const source = path.split("/")[2]
+        const others = rows.filter(r => r.type === "node" && r.node !== source).map(r => r.node as string)
+        const not_allowed_nodes = Object.fromEntries(others.map(n => [n, opts.refused?.[n] ?? {}]))
+        return { running: 1, allowed_nodes: others.filter(n => !opts.refused?.[n]), not_allowed_nodes, local_resources: [], local_disks: [] } as T
+      }
       if (path.endsWith("/config")) return { rootfs: "local-lvm:vm-1-disk-0,size=8G" } as T
       const task = path.match(/\/tasks\/([^/]+)\/status$/)
       if (task) {
@@ -121,6 +127,12 @@ describe("host drain engine without the orchestrator", () => {
     const c = fakeCluster([...rows, vm(102, { type: "lxc" })])
     const plan = await planHostDrain({ connection_id: "c1", node: "pve1", config: {} }, c.deps)
     expect(plan.guests[0]).toMatchObject({ status: "skipped", reason: "storage local-lvm not available on pve2" })
+  })
+
+  it("leaves a VM whose storage Proxmox says the target lacks", async () => {
+    const c = fakeCluster([...nodes(), vm(101)], { refused: { pve2: { unavailable_storages: ["local-zfs"] } } })
+    const plan = await planHostDrain({ connection_id: "c1", node: "pve1", config: {} }, c.deps)
+    expect(plan.guests[0]).toMatchObject({ status: "skipped", reason: "storage local-zfs not available on pve2" })
   })
 
   it("migrates without maintenance for Migrate all VMs", async () => {

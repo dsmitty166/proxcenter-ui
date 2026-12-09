@@ -5,6 +5,8 @@
 
 import { mergeKV, parseKV } from "@/components/datacenter-settings/optionStrings"
 
+import { refusedTargets } from "../hostDrain/placement"
+
 import type { BalanceGuest, HaResource, ResourceRow } from "./types"
 
 /** Proxmox's load balancer appeared in 9.2. */
@@ -90,7 +92,7 @@ export function vmBlock(precheck: unknown, otherNodes: string[]): string | null 
   if (devices.length) return `local device (${devices.join(", ")})`
   const disks = list(pre.local_disks).map(d => String(d?.volid ?? d))
   if (disks.length) return `local disk (${disks.join(", ")})`
-  const refused = Object.keys((pre.not_allowed_nodes ?? {}) as object)
+  const refused = Object.keys(refusedTargets(pre))
   if (otherNodes.length > 0 && otherNodes.every(n => refused.includes(n))) return "cannot run on another node"
   return null
 }
