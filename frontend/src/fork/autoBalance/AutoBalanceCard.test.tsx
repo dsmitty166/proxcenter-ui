@@ -163,7 +163,15 @@ describe('AutoBalanceCard', () => {
   it('warns when the qdevice of a two-node cluster is not connected', async () => {
     serve(status({ qdevice: 'disconnected' }))
     renderCard()
-    expect(await screen.findByText('Qdevice: not connected')).toBeInTheDocument()
+    const warning = await screen.findByText('Qdevice: not connected')
+    // The default MUI theme's error.main, as the test provider renders it.
+    expect(getComputedStyle(warning).color).toBe('rgb(211, 47, 47)')
+  })
+
+  it('names what the sensitivity buttons set', async () => {
+    serve(status())
+    renderCard()
+    expect(await screen.findByText('Sensitivity')).toBeInTheDocument()
   })
 
   it('is read-only without the permissions', async () => {
@@ -177,6 +185,12 @@ describe('AutoBalanceCard', () => {
 })
 
 describe('the guest picker', () => {
+  it('says what a tick means', async () => {
+    serve(status())
+    const dialog = await openPicker()
+    expect(within(dialog).getByText('Ticked guests are in HA, and Proxmox may move them to balance the load.')).toBeInTheDocument()
+  })
+
   it('lets a container be ticked, and says it restarts', async () => {
     serve(status())
     const dialog = await openPicker()

@@ -106,6 +106,7 @@ export default function GuestPickerDialog({ url, onClose, onSaved }: { url: stri
       <Dialog open onClose={onClose} maxWidth="sm" fullWidth aria-labelledby="ab-picker-title">
         <DialogTitle id="ab-picker-title">Choose guests</DialogTitle>
         <DialogContent dividers>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Ticked guests are in HA, and Proxmox may move them to balance the load.</Typography>
           {loadError && <Alert severity="error">{loadError}</Alert>}
           {!guests && !loadError && <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={24} /></Box>}
           {failures.length > 0 && (

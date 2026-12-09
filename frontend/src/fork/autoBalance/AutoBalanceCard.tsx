@@ -132,6 +132,7 @@ export default function AutoBalanceCard({ connId, onChanged }: { connId: string;
                 : 'Imbalance –'}
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Typography variant="caption" color="text.secondary">Sensitivity</Typography>
               {preset === null && <Typography variant="caption" color="text.secondary">{`Custom (${percent(threshold)})`}</Typography>}
               <ToggleButtonGroup
                 size="small"
@@ -147,7 +148,7 @@ export default function AutoBalanceCard({ connId, onChanged }: { connId: string;
           </Box>
 
           {showQdevice && (
-            <Typography variant="body2" color={status.qdevice === 'disconnected' ? 'error' : 'text.secondary'}>
+            <Typography variant="body2" sx={{ color: status.qdevice === 'disconnected' ? 'error.main' : 'text.secondary' }}>
               {QDEVICE_TEXT[status.qdevice]}
             </Typography>
           )}
