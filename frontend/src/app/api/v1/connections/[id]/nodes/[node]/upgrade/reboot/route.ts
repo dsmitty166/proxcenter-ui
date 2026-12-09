@@ -8,6 +8,7 @@ import { checkPermission, PERMISSIONS, buildNodeResourceId } from "@/lib/rbac"
 import { verifyNodeTarget, sshTargetError } from "@/lib/ssh/verify-node-target"
 import { withAudit } from "@/lib/audit/withAudit"
 import { denyIaasTenant } from "@/lib/tenant/iaasGuard"
+import { forkQuorumGuard } from "@/fork/autoBalance/quorum" // FORK: see FORK.md
 
 export const runtime = "nodejs"
 
@@ -33,6 +34,7 @@ async function handlePost(_req: Request, ctx: Ctx) {
   if (!conn) {
     return NextResponse.json({ error: "Connection not found" }, { status: 404 })
   }
+  const unsafe = await forkQuorumGuard(conn, node); if (unsafe) return unsafe // FORK: see FORK.md
 
   const nodeIp = await resolveNodeSshEndpoint(conn, node)
 

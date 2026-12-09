@@ -35,6 +35,18 @@ Not a switch: whenever no orchestrator answers, the fork runs host drains (#248)
 - Drains live in memory: restarting ProxCenter forgets them (running migrations still finish in Proxmox).
 - Every other orchestrator call of the Task Center fails quietly instead of logging an error on each poll.
 
+### Auto-balance
+
+Not a switch. On clusters running Proxmox VE 9.2 or later, an **Auto-balance** card at the top of the cluster's HA tab controls Proxmox's own load balancer (the CRS automatic rebalancing). Proxmox does the balancing, on CPU and memory together, about every 10 seconds; ProxCenter only writes its settings and chooses the guests (`frontend/src/fork/autoBalance/`).
+
+- **Switch**: on writes `ha=dynamic`, `ha-auto-rebalance=1` and the threshold to the cluster's `crs` option; off writes `ha-auto-rebalance=0`. Every other `crs` key is kept. Turning it off leaves the guests in HA.
+- **Sensitivity**: Low 30 % (Proxmox's default), Medium 20 % (used when switching on a cluster without a threshold of its own), High 10 %. A value set elsewhere shows as *Custom*.
+- **Guests**: Proxmox balances HA guests only, so a tick adds the guest to HA (`started`, or re-enables its balancing if it is already there); unticking removes it from HA, after a confirmation, and the guest keeps running. A guest that is powered off, a template, locked, or has a local disk, folder or device cannot be ticked. The server checks each guest again just before adding it, so one switched off in the meantime is not powered on.
+- **After an update**: entering maintenance moves the HA guests away, leaving it moves them back (Proxmox HA), and the balancer evens out the rest. Guests that are **not** ticked and that maintenance moved stay where they landed, as before.
+- **Qdevice check**: in a two-node cluster with HA guests, the node left running keeps quorum only with the qdevice's vote; without it, it reboots itself after 60 seconds and stops every guest. So ProxCenter refuses to enter maintenance (directly or through the evacuation), reboot, shut down, or run an update that reboots, while the qdevice is not connected; ticking guests is refused too. When Proxmox does not say (an API token without `Sys.Audit`), nothing is refused and the card shows *unknown*.
+- **Permissions**: the switch and sensitivity need `connection.manage` on the connection, the guests `node.manage`; provider tenant only; audited. The connection's API token needs `Sys.Modify` (settings) and `Sys.Console` (HA resources) on `/` in Proxmox.
+- **Auto-HA** (upstream's card just below) is unchanged: its *Sync now* adds every guest to HA as `started`, which also starts the powered-off ones. Use the Auto-balance picker instead.
+
 ### QDevice in the cluster
 
 Not a switch. A QDevice votes in the cluster without being a node, so upstream shows nothing of it. The fork shows it where the cluster's members are, from Proxmox's own `GET /cluster/config/qdevice` (no SSH, no orchestrator; the token needs `Sys.Audit` on `/`, or the QDevice stays hidden):
@@ -82,8 +94,12 @@ Every change to an upstream file is listed here and checked by `frontend/src/for
 | `frontend/src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx` | Green Score card: `isEnterprise \|\| hasFeature(Features.GREEN_METRICS)` | The card is gated on the edition |
 | `frontend/src/app/api/v1/orchestrator/host-drains/route.ts`, `…/plan/route.ts`, `…/[id]/route.ts`, `…/[id]/cancel/route.ts` | `fetch` imported from `@/fork/orchestrator/fetch` | Host drains answered in-process without an orchestrator |
 | `frontend/src/app/api/v1/orchestrator/jobs/route.ts` | same | The Task Center lists those drains, and the other orchestrator calls fail quietly |
+| `frontend/src/app/api/v1/connections/[id]/nodes/[node]/maintenance/route.ts` | entering maintenance asks `forkQuorumGuard` | Refused when a two-node cluster with HA guests would lose quorum (see Auto-balance) |
+| `frontend/src/app/api/v1/connections/[id]/nodes/[node]/status/route.ts` | reboot and shutdown ask `forkQuorumGuard` | same |
+| `frontend/src/app/api/v1/connections/[id]/nodes/[node]/upgrade/route.ts` | an update with automatic reboot asks `forkQuorumGuard` | same |
+| `frontend/src/app/api/v1/connections/[id]/nodes/[node]/upgrade/reboot/route.ts` | the reboot after an update asks `forkQuorumGuard` | same |
 | `frontend/src/app/(dashboard)/infrastructure/inventory/InventoryTree.tsx` | `QDeviceTreeItem` after the cluster's nodes, `ClusterIconWithQDevice` for the cluster icon, `qdevice:` items in `selectionFromItemId` | The QDevice row, the amber cluster dot, the click that opens the Cluster tab |
-| `frontend/src/app/(dashboard)/infrastructure/inventory/tabs/ClusterTabs.tsx` | `QDeviceNodeRow` after the node table's rows, `QuorateLabel` for the Summary's quorum | The Cluster tab's QDevice row; upstream hard-codes "Quorate: Yes" |
+| `frontend/src/app/(dashboard)/infrastructure/inventory/tabs/ClusterTabs.tsx` | `QDeviceNodeRow` after the node table's rows, `QuorateLabel` for the Summary's quorum; `<AutoBalanceCard>` above Auto-HA on the HA tab | The Cluster tab's QDevice row (upstream hard-codes "Quorate: Yes"); the Auto-balance card |
 | `frontend/src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx` | `useOpenRequestedClusterTab` after the effect that resets the tabs | Opens the Cluster tab for the QDevice row |
 | `frontend/package.json`, `package-lock.json` | `ldapts` dependency | The LDAP client |
 
@@ -112,10 +128,11 @@ Before merging a sync PR, **Fork CI must be green**. A clean git merge does not 
 - `features.test.ts`: every switchable id is still an upstream feature id;
 - `crossCluster.test.ts`: cross-cluster migration is still gated on the feature (never on the edition) and its orchestrator calls still fall back;
 - `hostDrain.test.ts`: maintenance evacuates a node through upstream's own drain routes with nothing on the orchestrator's port, and `hooks.test.ts` fails if a new upstream file calls the orchestrator's drains without the hook;
+- `quorumGuard.test.ts`: maintenance, reboot, shutdown and an update that reboots are refused through upstream's own routes while a two-node HA cluster would lose quorum, and `hooks.test.ts` fails if a new upstream route reboots a node or enters maintenance without the check;
 - `qdevice/*.test.ts(x)`: the QDevice's reading of Proxmox's answer, its route's gates, and what the rows show in each state;
 - `switches.test.ts`: the other switch-only features have no edition gate and no orchestrator call without a fallback, and the compose default is every feature but `oidc` and `api_access`.
 
-Upstream has no test of the Task Center page or of `InventoryDetails.tsx`; their hooks name a fork test instead (`coveredBy` in `HOOKS`), `license.test.ts`, which tests `forkEnterprise` and the Green Score condition. The same goes for the QDevice hooks in `InventoryTree.tsx`, `ClusterTabs.tsx` and `InventoryDetails.tsx`: `qdevice/ui.test.tsx` tests what they mount, and `hooks.test.ts` also pins what the fork relies on there (the Cluster tab is index 11, the node table's columns, the tab hook placed after the reset effect).
+Upstream has no test of the Task Center page, `InventoryDetails.tsx`, `ClusterTabs.tsx` or the node status route; their hooks name a fork test instead (`coveredBy` in `HOOKS`): `license.test.ts` (`forkEnterprise` and the Green Score condition), `AutoBalanceCard.test.tsx` and `quorumGuard.test.ts`. The same goes for the QDevice hooks in `InventoryTree.tsx`, `ClusterTabs.tsx` and `InventoryDetails.tsx`: `qdevice/ui.test.tsx` tests what they mount, and `hooks.test.ts` also pins what the fork relies on there (the Cluster tab is index 11, the node table's columns, the tab hook placed after the reset effect).
 
 Resolving a conflict by hand:
 

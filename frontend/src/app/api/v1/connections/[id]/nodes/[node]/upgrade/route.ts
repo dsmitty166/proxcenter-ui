@@ -8,6 +8,7 @@ import { checkPermission, PERMISSIONS, buildNodeResourceId } from "@/lib/rbac"
 import { verifyNodeTarget, sshTargetError } from "@/lib/ssh/verify-node-target"
 import { withAudit } from "@/lib/audit/withAudit"
 import { denyIaasTenant } from "@/lib/tenant/iaasGuard"
+import { forkQuorumGuard } from "@/fork/autoBalance/quorum" // FORK: see FORK.md
 
 export const runtime = "nodejs"
 
@@ -55,6 +56,7 @@ async function handlePost(req: Request, ctx: Ctx) {
   } catch {
     // no body is fine
   }
+  const unsafe = autoReboot ? await forkQuorumGuard(conn, node) : null; if (unsafe) return unsafe // FORK: see FORK.md
 
   const nodeIp = await resolveNodeSshEndpoint(conn, node)
 

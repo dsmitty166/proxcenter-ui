@@ -11,6 +11,7 @@ const SRC = path.resolve(import.meta.dirname, "..", "..")
 const read = (rel: string) => fs.readFileSync(path.join(SRC, rel), "utf8")
 
 const FORK_FETCH_IMPORT = /^import \{ forkOrchestratorFetch as fetch \} from "@\/fork\/orchestrator\/fetch"/m
+const QUORUM_GUARD_IMPORT = /^import \{ forkQuorumGuard \} from "@\/fork\/autoBalance\/quorum"/m
 
 // Every upstream source file (tests and the fork excluded), read once for the scans below.
 // Reading the whole tree takes seconds on a busy runner: past vitest's 5 s default.
@@ -103,6 +104,33 @@ export const HOOKS: Array<{ file: string; must: RegExp[]; why: string; coveredBy
     why: "the Task Center lists in-process drains and stops logging the missing orchestrator",
   },
   {
+    file: "app/api/v1/connections/[id]/nodes/[node]/maintenance/route.ts",
+    must: [QUORUM_GUARD_IMPORT, /const unsafe = enable \? await forkQuorumGuard\(conn, safeNode\) : null/],
+    why: "entering maintenance is refused when a two-node cluster would lose quorum",
+  },
+  {
+    file: "app/api/v1/connections/[id]/nodes/[node]/status/route.ts",
+    must: [QUORUM_GUARD_IMPORT, /const unsafe = await forkQuorumGuard\(conn, node\)/],
+    why: "reboot and shutdown are refused when a two-node cluster would lose quorum",
+    coveredBy: "src/fork/contract/quorumGuard.test.ts",
+  },
+  {
+    file: "app/api/v1/connections/[id]/nodes/[node]/upgrade/route.ts",
+    must: [QUORUM_GUARD_IMPORT, /const unsafe = autoReboot \? await forkQuorumGuard\(conn, node\) : null/],
+    why: "an update that reboots is refused when a two-node cluster would lose quorum",
+  },
+  {
+    file: "app/api/v1/connections/[id]/nodes/[node]/upgrade/reboot/route.ts",
+    must: [QUORUM_GUARD_IMPORT, /const unsafe = await forkQuorumGuard\(conn, node\)/],
+    why: "the reboot after an update is refused when a two-node cluster would lose quorum",
+  },
+  {
+    file: "app/(dashboard)/infrastructure/inventory/tabs/ClusterTabs.tsx",
+    must: [/^import AutoBalanceCard from '@\/fork\/autoBalance\/AutoBalanceCard'/m, /<AutoBalanceCard key=\{`ab-\$\{clusterConnId\}`\} connId=\{clusterConnId\} onChanged=\{\(\) => loadClusterHa\(clusterConnId\)\} \/>/],
+    why: "the Auto-balance card shows at the top of the cluster HA tab",
+    coveredBy: "src/fork/autoBalance/AutoBalanceCard.test.tsx",
+  },
+  {
     file: "app/(dashboard)/infrastructure/inventory/InventoryTree.tsx",
     must: [
       /import \{ ClusterIconWithQDevice, QDeviceTreeItem, qdeviceSelection \} from '@\/fork\/qdevice\/ui'/,
@@ -159,6 +187,16 @@ describe("fork hooks are in place", () => {
       .filter(([, s]) => /\$\{ORCHESTRATOR_URL\}\/api\/v1\/host-drains/.test(s) && !FORK_FETCH_IMPORT.test(s))
       .map(([f]) => f)
     // A new upstream drain endpoint or caller lands here: hook it, or maintenance breaks on Community.
+    expect(offenders).toEqual([])
+  }, SCAN_TIMEOUT)
+
+  it("every upstream route that reboots a node or enters maintenance asks the qdevice check", () => {
+    const offenders = upstreamSources()
+      .filter(([f]) => f.startsWith(path.join("app", "api")) && path.basename(f) === "route.ts")
+      .filter(([, s]) => s.includes('asRoot("reboot")') || (s.includes("crm-command node-maintenance") && s.includes("executeSSH")))
+      .filter(([, s]) => !s.includes("forkQuorumGuard("))
+      .map(([f]) => f)
+    // A new upstream route that takes a node down lands here: hook it, or a two-node cluster can lose quorum.
     expect(offenders).toEqual([])
   }, SCAN_TIMEOUT)
 
