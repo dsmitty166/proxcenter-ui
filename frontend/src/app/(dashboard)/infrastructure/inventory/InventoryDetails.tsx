@@ -134,6 +134,7 @@ import { countExtVmPower, filterExtVms, filteredSelectionState, toggleFilteredSe
 import { isNodeReachable } from './nodeStatusMeta'
 import { mergeVirtV2vSupport, type VirtV2vSupport } from '@/lib/migration/warm/virt-v2v-windows'
 import { useSelectionGuard } from '@/hooks/useSelectionGuard'
+import { useOpenRequestedClusterTab } from '@/fork/qdevice/ui' // FORK: see FORK.md
 
 /**
  * Rang de l'onglet Sauvegardes d'une VM dans `VmDetailTabs` (Résumé, Matériel,
@@ -2283,6 +2284,7 @@ return textExts.includes(ext) || imageExts.includes(ext) || fileName.startsWith(
     setNodeLocalVms({})
     setClusterFirewallLoaded(false)
   }, [selection?.id])
+  useOpenRequestedClusterTab(selection, setClusterTab) // FORK: see FORK.md
 
   // Poll Ceph perf when viewing a Ceph (rbd/cephfs) storage
   useEffect(() => {

@@ -73,6 +73,7 @@ import RemoveClusterStorageDialog from '@/components/storage/RemoveClusterStorag
 import { isClusterStorageType } from '@/lib/storage/clusterStorageTypes'
 import DetachPbsStorageDialog from '@/components/storage/DetachPbsStorageDialog'
 import RollingUpdateWizard from '@/components/RollingUpdateWizard'
+import { QDeviceNodeRow, QuorateLabel } from '@/fork/qdevice/ui' // FORK: see FORK.md
 
 import type { SeriesPoint } from '../types'
 import { formatBps, formatRrdTick, formatRrdTooltipTs, parseMarkdown, markdownSx, cpuPct, pct, buildSeriesFromRrd, fetchRrd, fetchRrdRange } from '../helpers'
@@ -925,7 +926,7 @@ export default function ClusterTabs(props: any) {
                                   {t('inventory.tabCluster')}: {data.title}
                                 </Typography>
                                 <Typography variant="caption" color="text.secondary">
-                                  {t('inventory.quorateYes')}
+                                  <QuorateLabel connId={clusterConnId} />{/* FORK: see FORK.md */}
                                 </Typography>
                               </Grid>
                               {/* Nodes */}
@@ -4123,6 +4124,7 @@ export default function ClusterTabs(props: any) {
                                     <CorosyncLinksCell links={node.corosyncLinks} />
                                   </Box>
                                 ))}
+                                <QDeviceNodeRow connId={clusterConnId} />{/* FORK: see FORK.md */}
                               </Box>
                             </CardContent>
                           </Card>
