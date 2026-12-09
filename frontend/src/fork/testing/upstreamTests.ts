@@ -14,4 +14,8 @@ export const UPSTREAM_TESTS_OF_HOOKED_FILES = [
   'src/components/TasksFooter*.test.tsx',
   'src/app/api/v1/orchestrator/host-drains/**/*.test.ts',
   'src/app/api/v1/orchestrator/jobs/*.test.ts',
+  // `*`, not `[id]`: brackets are a character class in a glob.
+  'src/app/api/v1/connections/*/nodes/*/maintenance/route.test.ts',
+  'src/app/api/v1/connections/*/nodes/*/upgrade/route.test.ts',
+  'src/app/api/v1/connections/*/nodes/*/upgrade/reboot/route.test.ts',
 ]

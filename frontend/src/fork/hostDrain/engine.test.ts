@@ -11,7 +11,7 @@ import type { ClusterRow } from "./placement"
 const GiB = 1024 ** 3
 
 /** A small Proxmox: guests move when their migrate task is polled, HA guests when maintenance is on. */
-function fakeCluster(rows: ClusterRow[], opts: { failVmid?: number; sshFails?: boolean } = {}) {
+function fakeCluster(rows: ClusterRow[], opts: { failVmid?: number; sshFails?: boolean; qdevice?: Record<string, string> } = {}) {
   const calls: string[] = []
   const ssh: string[] = []
   let clock = 0
@@ -31,6 +31,7 @@ function fakeCluster(rows: ClusterRow[], opts: { failVmid?: number; sshFails?: b
     pve: async <T,>(_conn: any, path: string, init?: RequestInit): Promise<T> => {
       calls.push(`${init?.method || "GET"} ${path}`)
       if (path.startsWith("/cluster/resources")) return rows as T
+      if (path === "/cluster/config/qdevice" && opts.qdevice) return opts.qdevice as T
       const migrate = path.match(/^\/nodes\/[^/]+\/(qemu|lxc)\/(\d+)\/migrate$/)
       if (migrate && init?.method === "POST") {
         const vmid = Number(migrate[2])
@@ -144,5 +145,33 @@ describe("host drain engine without the orchestrator", () => {
     const started = await startHostDrain({ connection_id: "c1", node: "pve1", config: { enter_maintenance: true, ssh_credentials: { password: "x" } } as any }, c.deps)
     expect(started.config).not.toHaveProperty("ssh_credentials")
     await settle(started.id)
+  })
+})
+
+describe("the qdevice check before maintenance", () => {
+  const twoNodeHa = () => [...nodes(), vm(101), vm(103, { hastate: "started" })]
+
+  it("refuses to plan or start a drain into maintenance while the qdevice is down", async () => {
+    const c = fakeCluster(twoNodeHa(), { qdevice: { State: "Connect failed" } })
+    const req = { connection_id: "c1", node: "pve1", config: { enter_maintenance: true } }
+    await expect(planHostDrain(req, c.deps)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/qdevice/) })
+    await expect(startHostDrain(req, c.deps)).rejects.toMatchObject({ status: 409 })
+    expect(listHostDrains("c1")).toEqual([])
+    expect(c.calls.some(x => x.startsWith("POST"))).toBe(false)
+    expect(c.ssh).toEqual([])
+  })
+
+  it("lets a drain without maintenance go ahead", async () => {
+    const c = fakeCluster(twoNodeHa(), { qdevice: { State: "Connect failed" } })
+    const req = { connection_id: "c1", node: "pve1", config: {} }
+    await expect(planHostDrain(req, c.deps)).resolves.toMatchObject({ node: "pve1" })
+    const d = await settle((await startHostDrain(req, c.deps)).id)
+    expect(d.status).toBe("completed")
+  })
+
+  it("lets a drain into maintenance go ahead while the qdevice is connected", async () => {
+    const c = fakeCluster(twoNodeHa(), { qdevice: { State: "Connected" } })
+    const d = await settle((await startHostDrain({ connection_id: "c1", node: "pve1", config: { enter_maintenance: true } }, c.deps)).id)
+    expect(d).toMatchObject({ status: "completed", maintenance_enabled: true })
   })
 })

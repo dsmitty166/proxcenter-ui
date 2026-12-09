@@ -10,6 +10,7 @@ import { safeLog } from "@/lib/log/sanitize"
 import { formatSshEndpoint, resolveNodeSshEndpoint } from "@/lib/ssh/node-endpoint"
 import { withAudit } from "@/lib/audit/withAudit"
 import { denyIaasTenant } from "@/lib/tenant/iaasGuard"
+import { forkQuorumGuard } from "@/fork/autoBalance/quorum" // FORK: see FORK.md
 
 export const runtime = "nodejs"
 
@@ -54,6 +55,7 @@ async function toggleMaintenance(
     if (denied) return denied
 
     const conn = await getConnectionById(id)
+    const unsafe = enable ? await forkQuorumGuard(conn, safeNode) : null; if (unsafe) return unsafe // FORK: see FORK.md
 
     const nodeIp = await resolveNodeSshEndpoint(conn, safeNode)
     const command = `ha-manager crm-command node-maintenance ${enable ? 'enable' : 'disable'} ${safeNode}`

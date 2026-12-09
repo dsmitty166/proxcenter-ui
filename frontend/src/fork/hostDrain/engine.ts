@@ -19,6 +19,7 @@ import { resolveNodeSshEndpoint } from "@/lib/ssh/node-endpoint"
 import { asRoot } from "@/lib/ssh/sudo"
 import { assertNodeName } from "@/lib/ssh/validate"
 
+import { quorumRefusal } from "../autoBalance/quorum"
 import { drainGuests, planDrain, type ClusterRow, type DrainPlan, type GuestCheck, type PlanGuest } from "./placement"
 
 export type DrainStatus = "pending" | "running" | "completed" | "partial" | "failed" | "cancelled"
@@ -164,6 +165,15 @@ async function buildPlan(deps: DrainDeps, req: DrainRequest): Promise<{ conn: Pv
   const selection = config.vmids?.length ? config.vmids : null
   const guests = drainGuests(rows, sources, selection).filter(r => asked.has(r.vmid as number))
   const checks = await precheck(deps, conn, rows, guests, draft.candidates)
+
+  // A drain into maintenance takes its nodes down: refused while a two-node
+  // cluster would lose quorum (see fork/autoBalance/quorum.ts).
+  if (config.enter_maintenance) {
+    for (const node of sources) {
+      const reason = await quorumRefusal(<T,>(path: string, init?: RequestInit) => deps.pve<T>(conn, path, init), node)
+      if (reason) throw new DrainRequestError(reason, 409)
+    }
+  }
 
   return { conn, plan: planDrain({ rows, sourceNodes: sources, config, checks }) }
 }

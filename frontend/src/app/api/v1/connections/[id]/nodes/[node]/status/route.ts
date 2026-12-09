@@ -7,6 +7,7 @@ import { withAudit } from "@/lib/audit/withAudit"
 import { maskingScope } from "@/lib/tenant/infraScope"
 import { denyIaasTenant, resolveCallerInfraScope } from "@/lib/tenant/iaasGuard"
 import { iaasNodeAllowed, iaasNodeStatusView } from "@/lib/connections/iaasView"
+import { forkQuorumGuard } from "@/fork/autoBalance/quorum" // FORK: see FORK.md
 
 export const runtime = "nodejs"
 
@@ -81,6 +82,7 @@ async function handlePost(
     }
 
     const conn = await getConnectionById(id)
+    const unsafe = await forkQuorumGuard(conn, node); if (unsafe) return unsafe // FORK: see FORK.md
 
     // Proxmox: POST /nodes/{node}/status with command=reboot|shutdown
     const result = await pveFetch<string>(

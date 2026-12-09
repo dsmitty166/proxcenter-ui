@@ -71,6 +71,10 @@ Every change to an upstream file is listed here and checked by `frontend/src/for
 | `frontend/src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx` | Green Score card: `isEnterprise \|\| hasFeature(Features.GREEN_METRICS)` | The card is gated on the edition |
 | `frontend/src/app/api/v1/orchestrator/host-drains/route.ts`, `…/plan/route.ts`, `…/[id]/route.ts`, `…/[id]/cancel/route.ts` | `fetch` imported from `@/fork/orchestrator/fetch` | Host drains answered in-process without an orchestrator |
 | `frontend/src/app/api/v1/orchestrator/jobs/route.ts` | same | The Task Center lists those drains, and the other orchestrator calls fail quietly |
+| `frontend/src/app/api/v1/connections/[id]/nodes/[node]/maintenance/route.ts` | entering maintenance asks `forkQuorumGuard` | Refused when a two-node cluster with HA guests would lose quorum (see Auto-balance) |
+| `frontend/src/app/api/v1/connections/[id]/nodes/[node]/status/route.ts` | reboot and shutdown ask `forkQuorumGuard` | same |
+| `frontend/src/app/api/v1/connections/[id]/nodes/[node]/upgrade/route.ts` | an update with automatic reboot asks `forkQuorumGuard` | same |
+| `frontend/src/app/api/v1/connections/[id]/nodes/[node]/upgrade/reboot/route.ts` | the reboot after an update asks `forkQuorumGuard` | same |
 | `frontend/package.json`, `package-lock.json` | `ldapts` dependency | The LDAP client |
 
 Everything else is new files: `frontend/src/fork/**`, `frontend/vitest.fork.config.mts`, `fork/test-ldap-server/`, `docker-compose.fork.yml`, `.github/workflows/fork-*.yml`, this file.
