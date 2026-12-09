@@ -6,7 +6,7 @@
 // Auto-balance). It switches Proxmox's own load balancer on or off, sets how
 // sensitive it is, and opens the picker of the guests it may move.
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { Alert, Box, Button, Card, CardContent, LinearProgress, Stack, Switch, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 
@@ -77,6 +77,9 @@ export default function AutoBalanceCard({ connId, onChanged }: { connId: string;
   const { data, error, mutate } = useSWRFetch<{ data: AutoBalanceStatus }>(url, { refreshInterval: 30_000, revalidateOnMount: true })
   const [saving, setSaving] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  // Something was saved in the picker: the parent is told once it closes. It
+  // reloads the HA tab, which unmounts this card, and the picker with it.
+  const savedInPicker = useRef(false)
 
   const status = data?.data
 
@@ -177,8 +180,14 @@ export default function AutoBalanceCard({ connId, onChanged }: { connId: string;
       {pickerOpen && url && (
         <GuestPickerDialog
           url={`${url}/guests`}
-          onClose={() => setPickerOpen(false)}
-          onSaved={() => { void mutate(); onChanged?.() }}
+          onClose={() => {
+            setPickerOpen(false)
+            if (savedInPicker.current) {
+              savedInPicker.current = false
+              onChanged?.()
+            }
+          }}
+          onSaved={() => { savedInPicker.current = true; void mutate() }}
         />
       )}
     </Card>

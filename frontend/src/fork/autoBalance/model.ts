@@ -84,6 +84,8 @@ const list = (v: unknown): any[] => (Array.isArray(v) ? v : [])
 /** Why a running VM cannot be in HA, from Proxmox's migrate check. */
 export function vmBlock(precheck: unknown, otherNodes: string[]): string | null {
   const pre = (precheck ?? {}) as Record<string, unknown>
+  // Live, unlike /cluster/resources, which can lag by a few seconds.
+  if (pre.running === 0 || pre.running === false) return "powered off"
   const devices = list(pre.local_resources).map(String)
   if (devices.length) return `local device (${devices.join(", ")})`
   const disks = list(pre.local_disks).map(d => String(d?.volid ?? d))

@@ -15,6 +15,8 @@ interface World {
   /** vmid -> migrate check answer, or an Error to throw. */
   precheck?: Record<number, unknown>
   ctConfig?: Record<number, Record<string, unknown>>
+  /** vmid -> live status of a container (status/current). */
+  ctLive?: Record<number, string>
   /** sid -> error thrown by its HA write. */
   refuse?: Record<string, string>
 }
@@ -38,6 +40,8 @@ function fakePve(world: World) {
       if (vm) return fail(world.precheck?.[Number(vm[1])] ?? { local_resources: [], local_disks: [], not_allowed_nodes: {} })
       const ct = /^\/nodes\/[^/]+\/lxc\/(\d+)\/config$/.exec(path)
       if (ct) return world.ctConfig?.[Number(ct[1])] ?? {}
+      const ctStatus = /^\/nodes\/[^/]+\/lxc\/(\d+)\/status\/current$/.exec(path)
+      if (ctStatus) return { status: world.ctLive?.[Number(ctStatus[1])] ?? "running" }
     }
     if (path === "/cluster/options" && method === "PUT") return null
     if (path.startsWith("/cluster/ha/resources")) {
@@ -140,6 +144,22 @@ describe("saveGuests", () => {
   it("refuses a VM stopped since the picker opened", async () => {
     const f = fakePve(cluster({ rows: [node("a"), node("b"), vm(100, { status: "stopped" })] }))
     expect(await saveGuests(f.pve, { add: ["vm:100"], remove: [] })).toEqual([{ sid: "vm:100", ok: false, error: "powered off" }])
+    expect(f.writes()).toEqual([])
+  })
+
+  it("refuses a VM Proxmox's live check says is stopped, though the resource list still says running", async () => {
+    const f = fakePve(cluster({ precheck: { 100: { running: 0, local_resources: [], local_disks: [] } } }))
+    expect(await saveGuests(f.pve, { add: ["vm:100"], remove: [] })).toEqual([{ sid: "vm:100", ok: false, error: "powered off" }])
+    expect(f.writes()).toEqual([])
+  })
+
+  it("refuses a container whose live status is stopped, though the resource list still says running", async () => {
+    const f = fakePve(cluster({
+      rows: [node("a"), node("b"), { type: "lxc", vmid: 200, name: "ct", node: "a", status: "running" }, { type: "storage", node: "a", storage: "ceph", shared: 1 }],
+      ctConfig: { 200: { rootfs: "ceph:vm-200-disk-0" } },
+      ctLive: { 200: "stopped" },
+    }))
+    expect(await saveGuests(f.pve, { add: ["ct:200"], remove: [] })).toEqual([{ sid: "ct:200", ok: false, error: "powered off" }])
     expect(f.writes()).toEqual([])
   })
 

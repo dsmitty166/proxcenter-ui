@@ -2,6 +2,7 @@
  * The Auto-balance card of the cluster HA tab and its guest picker, against
  * the fork's routes served by MSW.
  */
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
@@ -225,6 +226,27 @@ describe('the guest picker', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Remove from HA' })).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(posts).toEqual([{ add: [], remove: ['vm:100'] }]))
+  })
+
+  it('keeps the failures on screen when the HA tab reloads on change', async () => {
+    // The real parent (ClusterTabs) swaps the whole HA tab for a spinner while
+    // it reloads the HA list, which unmounts the card and its picker.
+    function ReloadingParent() {
+      const [reloading, setReloading] = useState(false)
+      return reloading ? <p>Loading HA</p> : <AutoBalanceCard connId="conn-1" onChanged={() => setReloading(true)} />
+    }
+    serve(status(), { post: () => HttpResponse.json({ data: [{ sid: 'vm:101', ok: false, error: 'the qdevice is not connected' }] }) })
+    renderWithProviders(<ReloadingParent />)
+    await loaded()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose guests' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Choose guests' })
+    fireEvent.click(await within(dialog).findByRole('checkbox', { name: 'db-01' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByText('db-01: the qdevice is not connected')).toBeInTheDocument()
+    expect(screen.queryByText('Loading HA')).toBeNull()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(await screen.findByText('Loading HA')).toBeInTheDocument()
   })
 
   it('lists what failed and stays open', async () => {

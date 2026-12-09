@@ -62,7 +62,13 @@ export async function loadStatus(pve: Pve): Promise<AutoBalanceStatus> {
 /** Proxmox's own reason a guest cannot be in HA, or null. Throws when Proxmox cannot say. */
 async function proxmoxBlock(pve: Pve, row: ResourceRow, rows: ResourceRow[]): Promise<string | null> {
   const base = `/nodes/${encodeURIComponent(row.node as string)}/${row.type}/${row.vmid}`
-  if (row.type === "lxc") return ctBlock((await pve<Record<string, unknown>>(`${base}/config`)) || {}, rows, row.node as string)
+  if (row.type === "lxc") {
+    const local = ctBlock((await pve<Record<string, unknown>>(`${base}/config`)) || {}, rows, row.node as string)
+    if (local) return local
+    // Live, unlike /cluster/resources, which can lag by a few seconds.
+    const live = await pve<{ status?: string } | null>(`${base}/status/current`)
+    return live?.status === "running" ? null : "powered off"
+  }
   const others = nodesOf(rows).filter(n => n.online && n.name !== row.node).map(n => n.name)
   return vmBlock(await pve<unknown>(`${base}/migrate`), others)
 }
