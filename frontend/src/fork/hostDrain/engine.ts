@@ -20,7 +20,7 @@ import { asRoot } from "@/lib/ssh/sudo"
 import { assertNodeName } from "@/lib/ssh/validate"
 
 import { quorumRefusal } from "../autoBalance/quorum"
-import { drainGuests, planDrain, type ClusterRow, type DrainPlan, type GuestCheck, type PlanGuest } from "./placement"
+import { drainGuests, planDrain, refusedTargets, type ClusterRow, type DrainPlan, type GuestCheck, type PlanGuest } from "./placement"
 
 export type DrainStatus = "pending" | "running" | "completed" | "partial" | "failed" | "cancelled"
 
@@ -126,13 +126,9 @@ async function precheck(deps: DrainDeps, conn: PveConn, rows: ClusterRow[], gues
     try {
       if (g.type === "qemu") {
         const pre = await deps.pve<any>(conn, `${base}/migrate`)
-        const check: GuestCheck = { blockedTargets: {} }
+        const check: GuestCheck = { blockedTargets: refusedTargets(pre) }
         const local = Array.isArray(pre?.local_resources) ? pre.local_resources : []
         if (g.status === "running" && local.length > 0) check.refusal = `local device(s) ${local.join(", ")}: migrate it by hand`
-        for (const [node, why] of Object.entries<any>(pre?.not_allowed_nodes || {})) {
-          const missing = Array.isArray(why?.unavailable_storages) ? why.unavailable_storages : []
-          check.blockedTargets![node] = missing.length ? `storage ${missing.join(", ")} not available on ${node}` : `Proxmox refuses ${node} as a target`
-        }
         checks.set(g.vmid as number, check)
       } else {
         const cfg = await deps.pve<Record<string, unknown>>(conn, `${base}/config`)

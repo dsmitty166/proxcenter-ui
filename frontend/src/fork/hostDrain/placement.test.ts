@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 
-import { planDrain, type ClusterRow } from "./placement"
+import { planDrain, refusedTargets, type ClusterRow } from "./placement"
 
 const GiB = 1024 ** 3
 const node = (name: string, memUsed: number, memTotal = 100, status = "online"): ClusterRow =>
@@ -95,5 +95,27 @@ describe("host drain plan without the orchestrator", () => {
     expect(plan.candidates).toEqual(["pve3"])
     expect(plan.blocked).toEqual([expect.stringContaining("VM 101 (vm101)")])
     expect(byId(plan, 102).target_node).toBe("pve3")
+  })
+})
+
+describe("refusedTargets", () => {
+  it("reads Proxmox's migrate check: an empty entry is an allowed node", () => {
+    expect(refusedTargets({
+      allowed_nodes: ["pve2"],
+      not_allowed_nodes: {
+        pve2: {},
+        pve3: { unavailable_storages: ["local-zfs"] },
+        pve4: { "unavailable-resources": ["hostpci0"] },
+        pve5: { unavailable_storages: [] },
+      },
+    })).toEqual({
+      pve3: "storage local-zfs not available on pve3",
+      pve4: "Proxmox refuses pve4 as a target (unavailable-resources)",
+    })
+  })
+
+  it("refuses nothing without an answer", () => {
+    expect(refusedTargets(null)).toEqual({})
+    expect(refusedTargets({ local_resources: [] })).toEqual({})
   })
 })

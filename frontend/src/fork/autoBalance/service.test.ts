@@ -21,6 +21,13 @@ interface World {
   refuse?: Record<string, string>
 }
 
+/**
+ * Proxmox's migrate check for a running VM on node a that can move to b. It
+ * lists every other node in not_allowed_nodes, an allowed one with an empty
+ * entry (qemu-server's migrate_vm_precondition).
+ */
+const MOVABLE = { running: 1, allowed_nodes: ["b"], not_allowed_nodes: { b: {} }, local_resources: [], local_disks: [] }
+
 /** A Proxmox that answers from `world` and records every call as "METHOD path body". */
 function fakePve(world: World) {
   const calls: string[] = []
@@ -37,7 +44,7 @@ function fakePve(world: World) {
       if (path === "/cluster/ha/status/current") return fail(world.haStatus ?? [])
       if (path === "/cluster/config/qdevice") return fail(world.qdevice ?? {})
       const vm = /^\/nodes\/[^/]+\/qemu\/(\d+)\/migrate$/.exec(path)
-      if (vm) return fail(world.precheck?.[Number(vm[1])] ?? { local_resources: [], local_disks: [], not_allowed_nodes: {} })
+      if (vm) return fail(world.precheck?.[Number(vm[1])] ?? MOVABLE)
       const ct = /^\/nodes\/[^/]+\/lxc\/(\d+)\/config$/.exec(path)
       if (ct) return world.ctConfig?.[Number(ct[1])] ?? {}
       const ctStatus = /^\/nodes\/[^/]+\/lxc\/(\d+)\/status\/current$/.exec(path)

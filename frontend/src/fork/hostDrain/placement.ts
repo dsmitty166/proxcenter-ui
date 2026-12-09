@@ -36,6 +36,33 @@ export interface GuestCheck {
   blockedTargets?: Record<string, string>
 }
 
+const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : !!v)
+
+/**
+ * The nodes a VM's migrate check (GET …/qemu/{vmid}/migrate) refuses, with
+ * why. Proxmox lists every other node in `not_allowed_nodes`, the ones it
+ * allows with an empty entry (qemu-server's migrate_vm_precondition), so only
+ * an entry with something in it refuses its node.
+ */
+export function refusedTargets(precheck: unknown): Record<string, string> {
+  const entries = (precheck as { not_allowed_nodes?: unknown } | null)?.not_allowed_nodes
+  const refused: Record<string, string> = {}
+  if (!entries || typeof entries !== "object") return refused
+  for (const [node, why] of Object.entries(entries as Record<string, unknown>)) {
+    if (why && typeof why === "object") {
+      const reasons = Object.keys(why).filter(k => filled((why as Record<string, unknown>)[k]))
+      if (reasons.length === 0) continue
+      const storages = (why as { unavailable_storages?: unknown }).unavailable_storages
+      refused[node] = Array.isArray(storages) && storages.length
+        ? `storage ${storages.join(", ")} not available on ${node}`
+        : `Proxmox refuses ${node} as a target (${reasons.join(", ")})`
+    } else if (why) {
+      refused[node] = `Proxmox refuses ${node} as a target`
+    }
+  }
+  return refused
+}
+
 export interface PlanGuest {
   vmid: number
   name: string
