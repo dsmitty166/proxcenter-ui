@@ -21,7 +21,7 @@ const alias = {
   '@views': path.resolve(import.meta.dirname, 'src/views'),
 }
 
-const include = ['src/fork/**/*.test.ts', ...UPSTREAM_TESTS_OF_HOOKED_FILES]
+const include = ['src/fork/**/*.test.ts', 'src/fork/**/*.test.tsx', ...UPSTREAM_TESTS_OF_HOOKED_FILES]
 
 // Same split as upstream's vitest.config.ts: component tests (.tsx) run in
 // jsdom with upstream's setup file, everything else in node.

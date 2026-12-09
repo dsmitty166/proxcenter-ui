@@ -102,6 +102,41 @@ export const HOOKS: Array<{ file: string; must: RegExp[]; why: string; coveredBy
     must: [FORK_FETCH_IMPORT],
     why: "the Task Center lists in-process drains and stops logging the missing orchestrator",
   },
+  {
+    file: "app/(dashboard)/infrastructure/inventory/InventoryTree.tsx",
+    must: [
+      /import \{ ClusterIconWithQDevice, QDeviceTreeItem, qdeviceSelection \} from '@\/fork\/qdevice\/ui'/,
+      /if \(type === 'qdevice'\) return qdeviceSelection\(id\)/,
+      /<ClusterIconWithQDevice connId=\{clu\.connId\} nodes=\{clu\.nodes\} \/>/,
+      /<QDeviceTreeItem connId=\{clu\.connId\} \/>/,
+    ],
+    why: "the QDevice shows under its cluster, opens the Cluster tab, and turns the cluster amber when it does not vote",
+    coveredBy: "src/fork/qdevice/ui.test.tsx",
+  },
+  {
+    file: "app/(dashboard)/infrastructure/inventory/tabs/ClusterTabs.tsx",
+    must: [
+      /import \{ QDeviceNodeRow, QuorateLabel \} from '@\/fork\/qdevice\/ui'/,
+      /<QuorateLabel connId=\{clusterConnId\} \/>/,
+      /<QDeviceNodeRow connId=\{clusterConnId\} \/>/,
+      // What the fork side relies on: the Cluster tab is index 11 (CLUSTER_CONFIG_TAB),
+      // and QDeviceNodeRow repeats the node table's columns.
+      /\{\/\* Onglet Cluster - Index 11 \*\/\}\s*\{clusterTab === 11 && \(/,
+      /gridTemplateColumns: '2fr 0\.5fr 0\.9fr 0\.5fr 1\.3fr 1\.5fr'/,
+    ],
+    why: "the QDevice row in the node table, and the real quorum on the Summary tab",
+    coveredBy: "src/fork/qdevice/ui.test.tsx",
+  },
+  {
+    file: "app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx",
+    must: [
+      /import \{ useOpenRequestedClusterTab \} from '@\/fork\/qdevice\/ui'/,
+      // Right after the effect that resets the tab on a new selection: effects run in order.
+      /setClusterTab\(0\)[\s\S]{0,1500}?\}, \[selection\?\.id\]\)\s*useOpenRequestedClusterTab\(selection, setClusterTab\)/,
+    ],
+    why: "the tree's QDevice row opens its cluster's Cluster tab",
+    coveredBy: "src/fork/qdevice/ui.test.tsx",
+  },
 ]
 
 describe("fork hooks are in place", () => {

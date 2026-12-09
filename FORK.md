@@ -23,7 +23,7 @@ It is built so that **upstream releases merge in cleanly**: the fork's code live
 | `green_metrics` | Resources page (energy, CO₂, cost, forecasts, optimisation plan) and the Green Score of each VM | Feature switch, plus a hook for the Green Score card, which upstream gates on the edition. The PDF export stays unavailable: it needs upstream's WeasyPrint service. |
 | `task_center` | Task Center page and the jobs of the taskbar: VMware and other import jobs, with their logs and cancel | Feature switch, plus two hooks: upstream gates the job list on the edition. Rolling updates, DRS, drains and replication jobs never appear (orchestrator). |
 | `api_access` | Public API: scoped service-account tokens for monitoring and automation | Feature switch only. **Off by default**, even in `docker-compose.fork.yml`: upstream sells it as a separate add-on. Add it to `PROXCENTER_FORK_FEATURES` yourself. Tokens can only reach what runs in this frontend. |
-Features are switched on with the `PROXCENTER_FORK_FEATURES` environment variable (comma separated). Unset, the fork behaves like upstream Community, plus the maintenance evacuation below. Only the ids above are accepted: everything else Enterprise offers (DRS, alerts and notifications, reports, rolling updates, site recovery, change tracking, CVE scanner, flows, firewall pages, …) needs the closed orchestrator and is ignored if listed.
+Features are switched on with the `PROXCENTER_FORK_FEATURES` environment variable (comma separated). Unset, the fork behaves like upstream Community, plus the maintenance evacuation and the QDevice status below. Only the ids above are accepted: everything else Enterprise offers (DRS, alerts and notifications, reports, rolling updates, site recovery, change tracking, CVE scanner, flows, firewall pages, …) needs the closed orchestrator and is ignored if listed.
 
 ### Maintenance without the orchestrator
 
@@ -34,6 +34,17 @@ Not a switch: whenever no orchestrator answers, the fork runs host drains (#248)
 - **Cancel** starts nothing new; migrations already running finish.
 - Drains live in memory: restarting ProxCenter forgets them (running migrations still finish in Proxmox).
 - Every other orchestrator call of the Task Center fails quietly instead of logging an error on each poll.
+
+### QDevice in the cluster
+
+Not a switch. A QDevice votes in the cluster without being a node, so upstream shows nothing of it. The fork shows it where the cluster's members are, from Proxmox's own `GET /cluster/config/qdevice` (no SSH, no orchestrator; the token needs `Sys.Audit` on `/`, or the QDevice stays hidden):
+
+- **Inventory tree**: a QDevice row under the cluster's nodes, green when connected, amber when connecting, red when disconnected. Clicking it opens the cluster's Cluster tab. Hidden while searching.
+- **Cluster dot**: amber when the QDevice does not vote, even with every node up, so a collapsed cluster shows it.
+- **Cluster tab**: a QDevice row at the end of the node table, with its state, votes and QNetd host.
+- **Summary tab**: the real quorum. Upstream always shows "Quorate: Yes".
+
+It is status only: the QDevice never joins a list of nodes, so node counts, CPU and RAM averages and migration targets are unchanged. Proxmox answers for the node ProxCenter talks to: if the QDevice service is stopped on that node, it reports no QDevice and the row disappears instead of turning red. Proxmox does not report the QDevice's votes: 1 is shown for the fifty-fifty algorithm (corosync allows no other value), "—" otherwise. The data comes from `GET /api/v1/fork/clusters/[id]/quorum` (`frontend/src/fork/qdevice/`), behind the same gates as the cluster's own routes.
 
 ### The LDAP implementation
 
@@ -71,9 +82,12 @@ Every change to an upstream file is listed here and checked by `frontend/src/for
 | `frontend/src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx` | Green Score card: `isEnterprise \|\| hasFeature(Features.GREEN_METRICS)` | The card is gated on the edition |
 | `frontend/src/app/api/v1/orchestrator/host-drains/route.ts`, `…/plan/route.ts`, `…/[id]/route.ts`, `…/[id]/cancel/route.ts` | `fetch` imported from `@/fork/orchestrator/fetch` | Host drains answered in-process without an orchestrator |
 | `frontend/src/app/api/v1/orchestrator/jobs/route.ts` | same | The Task Center lists those drains, and the other orchestrator calls fail quietly |
+| `frontend/src/app/(dashboard)/infrastructure/inventory/InventoryTree.tsx` | `QDeviceTreeItem` after the cluster's nodes, `ClusterIconWithQDevice` for the cluster icon, `qdevice:` items in `selectionFromItemId` | The QDevice row, the amber cluster dot, the click that opens the Cluster tab |
+| `frontend/src/app/(dashboard)/infrastructure/inventory/tabs/ClusterTabs.tsx` | `QDeviceNodeRow` after the node table's rows, `QuorateLabel` for the Summary's quorum | The Cluster tab's QDevice row; upstream hard-codes "Quorate: Yes" |
+| `frontend/src/app/(dashboard)/infrastructure/inventory/InventoryDetails.tsx` | `useOpenRequestedClusterTab` after the effect that resets the tabs | Opens the Cluster tab for the QDevice row |
 | `frontend/package.json`, `package-lock.json` | `ldapts` dependency | The LDAP client |
 
-Everything else is new files: `frontend/src/fork/**`, `frontend/vitest.fork.config.mts`, `fork/test-ldap-server/`, `docker-compose.fork.yml`, `.github/workflows/fork-*.yml`, this file.
+Everything else is new files: `frontend/src/fork/**`, `frontend/src/app/api/v1/fork/**` (route files that re-export a handler from `src/fork`), `frontend/vitest.fork.config.mts`, `fork/test-ldap-server/`, `docker-compose.fork.yml`, `.github/workflows/fork-*.yml`, this file.
 
 ### Rules that keep merges clean
 
@@ -98,9 +112,10 @@ Before merging a sync PR, **Fork CI must be green**. A clean git merge does not 
 - `features.test.ts`: every switchable id is still an upstream feature id;
 - `crossCluster.test.ts`: cross-cluster migration is still gated on the feature (never on the edition) and its orchestrator calls still fall back;
 - `hostDrain.test.ts`: maintenance evacuates a node through upstream's own drain routes with nothing on the orchestrator's port, and `hooks.test.ts` fails if a new upstream file calls the orchestrator's drains without the hook;
+- `qdevice/*.test.ts(x)`: the QDevice's reading of Proxmox's answer, its route's gates, and what the rows show in each state;
 - `switches.test.ts`: the other switch-only features have no edition gate and no orchestrator call without a fallback, and the compose default is every feature but `oidc` and `api_access`.
 
-Upstream has no test of the Task Center page or of `InventoryDetails.tsx`; their hooks name a fork test instead (`coveredBy` in `HOOKS`), `license.test.ts`, which tests `forkEnterprise` and the Green Score condition.
+Upstream has no test of the Task Center page or of `InventoryDetails.tsx`; their hooks name a fork test instead (`coveredBy` in `HOOKS`), `license.test.ts`, which tests `forkEnterprise` and the Green Score condition. The same goes for the QDevice hooks in `InventoryTree.tsx`, `ClusterTabs.tsx` and `InventoryDetails.tsx`: `qdevice/ui.test.tsx` tests what they mount, and `hooks.test.ts` also pins what the fork relies on there (the Cluster tab is index 11, the node table's columns, the tab hook placed after the reset effect).
 
 Resolving a conflict by hand:
 
