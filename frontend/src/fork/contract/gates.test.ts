@@ -68,7 +68,7 @@ describe("server-side feature guard (requireFeature)", () => {
     expect((await requireFeature("drs"))?.status).toBe(403)
   })
 
-  it.each(["vmware_migration", "multi_tenancy", "white_label", "platform_status", "ai_insights", "ai_actions", "green_metrics", "task_center", "api_access"])(
+  it.each(["vmware_migration", "multi_tenancy", "white_label", "platform_status", "ai_insights", "ai_actions", "green_metrics", "task_center", "api_access", "showback"])(
     "passes for %s once switched on, and not before",
     async id => {
       const { requireFeature } = await import("@/lib/auth/requireEnterprise")
@@ -77,6 +77,24 @@ describe("server-side feature guard (requireFeature)", () => {
       expect(await requireFeature(id)).toBeNull()
     },
   )
+})
+
+describe("showback guard (upstream's lib/vdc/showback/guard.ts)", () => {
+  const session = { kind: "session" } as never
+
+  it("refuses the report and the price grid when showback is not switched on", async () => {
+    process.env[FORK_FEATURES_ENV] = "multi_tenancy"
+    const { requireShowbackRead, requireShowbackSettings } = await import("@/lib/vdc/showback/guard")
+    expect((await requireShowbackRead(session))?.status).toBe(403)
+    expect((await requireShowbackSettings())?.status).toBe(403)
+  })
+
+  it("lets a provider session through once showback is switched on, with no orchestrator", async () => {
+    process.env[FORK_FEATURES_ENV] = "multi_tenancy,showback"
+    const { requireShowbackRead, requireShowbackSettings } = await import("@/lib/vdc/showback/guard")
+    expect(await requireShowbackRead(session)).toBeNull()
+    expect(await requireShowbackSettings()).toBeNull()
+  })
 })
 
 describe("license status route", () => {

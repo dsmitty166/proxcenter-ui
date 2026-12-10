@@ -38,6 +38,7 @@ const SERVER: Record<string, string[]> = {
   ai_actions: ["app/api/v1/settings/ai-actions"],
   green_metrics: ["app/api/v1/resources"],
   api_access: ["app/api/v1/settings/api-tokens"],
+  showback: ["app/api/v1/admin/showback", "lib/vdc/showback"],
 }
 
 // Pages and tabs behind each switch. An `isEnterprise` (edition) check in one
@@ -48,6 +49,7 @@ const UI: Record<string, string[]> = {
   platform_status: ["components/settings/platform/PlatformStatusTab.tsx"],
   green_metrics: ["app/(dashboard)/infrastructure/resources/page.tsx"],
   api_access: ["components/settings/api-tokens/ApiTokensTab.tsx"],
+  showback: ["components/settings/VdcShowbackSection.tsx"],
   "(settings page)": ["app/(dashboard)/settings/page.jsx"],
 }
 
@@ -88,6 +90,15 @@ describe("switch-only features", () => {
 
   it("vmware_migration: remote commands fall back to direct SSH when the orchestrator is not there", () => {
     expect(read("lib/ssh/exec.ts")).toMatch(/if \(!isOrchestratorNotReachedError\(err\)\)[\s\S]*?\/\/ 2\. Fallback: direct ssh2/)
+  })
+
+  it("showback: the vDC tab shows its section on the showback feature, not on the edition", () => {
+    expect(read("components/settings/VdcTab.tsx")).toMatch(/hasFeature\(Features\.SHOWBACK\)/)
+  })
+
+  it("showback: values the stored usage history, never Proxmox", () => {
+    const offenders = sourceFiles("lib/vdc/showback").filter(f => /@\/lib\/proxmox\b|pveFetch\(/.test(read(f)))
+    expect(offenders).toEqual([])
   })
 
   it("platform_status: reports the orchestrator only when one is configured", () => {
