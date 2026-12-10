@@ -165,7 +165,7 @@ The fork workflows run on `ubuntu-latest` unless the repository variable `FORK_R
 
 ### Upstream workflows in this fork
 
-Upstream's `docker-publish.yml`, `sonarcloud.yml` and `security-scan.yml` also run here. Their test and lint jobs work; their publish, SonarCloud and orchestrator jobs need upstream's secrets and fail or skip. Disable the ones you do not want from the Actions tab (`gh workflow disable <name>`), which changes no file and so never conflicts.
+Upstream's `docker-publish.yml`, `sonarcloud.yml` and `security-scan.yml` also run here. Their test and lint jobs work; their publish, SonarCloud and orchestrator jobs need upstream's secrets and fail or skip. `apt-packages.yml` (Debian packages, on `v*` tags and on PRs touching `packaging/deb/`) always fails here: it checks out upstream's private orchestrator repository and signs with upstream's keys. Disable the ones you do not want from the Actions tab (`gh workflow disable <name>`), which changes no file and so never conflicts.
 
 ## License
 
