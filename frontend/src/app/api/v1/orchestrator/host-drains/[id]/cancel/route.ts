@@ -7,10 +7,10 @@ import { getCurrentTenantId } from "@/lib/tenant"
 import { canMigrateConnections, getTenantInfrastructureScope } from "@/lib/tenant/infraScope"
 import { withAudit } from "@/lib/audit/withAudit"
 import { forkOrchestratorFetch as fetch } from "@/fork/orchestrator/fetch" // FORK: see FORK.md
+import { ORCHESTRATOR_URL } from "@/lib/orchestrator/url"
 
 export const runtime = "nodejs"
 
-const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || "http://localhost:8080"
 
 // POST /api/v1/orchestrator/host-drains/[id]/cancel
 // Nothing new is started; the migrations Proxmox already runs finish on their own.

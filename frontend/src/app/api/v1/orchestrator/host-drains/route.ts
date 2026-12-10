@@ -11,10 +11,10 @@ import { checkScopePermission, parseDrainScope, scopeError, scopeNode, scopeNode
 import { isConnectionNotFoundError } from "@/lib/connections/getConnection"
 import { withAudit } from "@/lib/audit/withAudit"
 import { forkOrchestratorFetch as fetch } from "@/fork/orchestrator/fetch" // FORK: see FORK.md
+import { ORCHESTRATOR_URL } from "@/lib/orchestrator/url"
 
 export const runtime = "nodejs"
 
-const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || "http://localhost:8080"
 
 /**
  * Host drains (#248): the orchestrator evacuates a node guest by guest with

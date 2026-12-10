@@ -8,6 +8,7 @@ import { decryptSecret } from "@/lib/crypto/secret"
 import { syncProviderRoleAssignment, type ProviderSyncDb } from "./roleSync"
 import { normalizeGroupRoleEntries, type GroupRoleEntry } from "./groupMapping"
 import { forkLdapFetch } from "@/fork/ldap/fetch" // FORK: see FORK.md
+import { ORCHESTRATOR_URL } from "@/lib/orchestrator/url"
 
 export interface LdapUser {
   dn: string
@@ -36,7 +37,6 @@ export interface LdapConfig {
   allowedGroups: string[]
 }
 
-const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || "http://localhost:8080"
 const ORCHESTRATOR_API_KEY = process.env.ORCHESTRATOR_API_KEY || ""
 
 /**

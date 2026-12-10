@@ -17,6 +17,7 @@ import { checkTenantGuestScope } from '@/lib/vdc/guestScope'
 import { getTenantInfrastructureScope } from '@/lib/tenant/infraScope'
 import { withAudit } from '@/lib/audit/withAudit'
 import { findStoredTask, type StoredTask } from '@/lib/tasks/history'
+import { redactHostNamesIn, tenantHostNames } from '@/lib/vdc/hostNames'
 
 export const runtime = 'nodejs'
 
@@ -45,10 +46,13 @@ async function handleSourceVmCleanupAfterMigration(args: {
   connectionId: string
   node: string
   vmid: string
+  /** `lxc` for a vzmigrate task, `qemu` otherwise. */
+  guestType: 'qemu' | 'lxc'
 }): Promise<void> {
-  const { connection, connectionId, node, vmid } = args
+  const { connection, connectionId, node, vmid, guestType } = args
+  const unlockTool = guestType === 'lxc' ? 'pct' : 'qm'
   // vmid comes from the PVE task status `id`; re-derive it before it can reach
-  // the `qm unlock ${vmid}` shell command below (defence-in-depth against a
+  // the `qm/pct unlock ${vmid}` shell command below (defence-in-depth against a
   // crafted upstream task id).
   let safeVmid: string
   try {
@@ -61,14 +65,14 @@ async function handleSourceVmCleanupAfterMigration(args: {
   try {
     vmConfig = await pveFetch<any>(
       connection,
-      `/nodes/${encodeURIComponent(node)}/qemu/${encodeURIComponent(vmid)}/config`
+      `/nodes/${encodeURIComponent(node)}/${guestType}/${encodeURIComponent(vmid)}/config`
     )
   } catch (err: any) {
     if (isVmConfigNotFoundError(err)) {
       // Intra-cluster qmigrate already cleaned the source up.
       return
     }
-    console.warn(`[task-api] Could not read source VM ${vmid} config:`, err?.message)
+    console.warn(`[task-api] Could not read source guest ${vmid} config:`, err?.message)
     return
   }
 
@@ -78,14 +82,14 @@ async function handleSourceVmCleanupAfterMigration(args: {
       const { resolveNodeSshEndpoint } = await import('@/lib/ssh/node-endpoint')
       const nodeIp = await resolveNodeSshEndpoint(connection, node)
       const { asRoot } = await import('@/lib/ssh/sudo')
-      const result = await executeSSH(connectionId, nodeIp, asRoot(`qm unlock ${safeVmid}`))
+      const result = await executeSSH(connectionId, nodeIp, asRoot(`${unlockTool} unlock ${safeVmid}`))
       if (result.success) {
-        console.log(`[task-api] Auto-unlocked VM ${vmid} on ${node} after cross-cluster migration`)
+        console.log(`[task-api] Auto-unlocked ${guestType === 'lxc' ? 'container' : 'VM'} ${vmid} on ${node} after cross-cluster migration`)
       } else {
-        console.warn(`[task-api] SSH unlock failed for VM ${vmid}:`, result.error)
+        console.warn(`[task-api] SSH unlock failed for guest ${vmid}:`, result.error)
       }
     } catch (unlockErr: any) {
-      console.warn(`[task-api] Could not auto-unlock VM ${vmid}:`, unlockErr?.message)
+      console.warn(`[task-api] Could not auto-unlock guest ${vmid}:`, unlockErr?.message)
     }
   }
 }
@@ -736,6 +740,21 @@ function storedTaskResponse(t: StoredTask, node: string) {
   }
 }
 
+/**
+ * The task as its caller may read it: a vDC tenant reads no host name in the
+ * log, the exit status or the failure reason. `upid` and `node` stay whole,
+ * the client sends them back to follow the task.
+ */
+async function taskForCaller<T extends { exitstatus: string | null; failureReason: string | null; message: string; logs: { n: number; t: string }[] }>(task: T) {
+  const hostNames = await tenantHostNames()
+  if (!hostNames) return task
+
+  return {
+    ...redactHostNamesIn(task, ['exitstatus', 'failureReason', 'message'], hostNames),
+    logs: task.logs.map(line => redactHostNamesIn(line, ['t'], hostNames)),
+  }
+}
+
 async function handler(
   req: Request,
   { params, principal }: { params: Promise<{ connectionId: string; node: string; upid: string }>; principal?: Principal }
@@ -768,7 +787,7 @@ async function handler(
     const query = new URL(req.url).searchParams
     if (query.get('tail') === '1') return tailProgressResponse(connection, node, decodedUpid, query.get('from'))
 
-    // Reading a finished migration releases the source lock (SSH qm unlock):
+    // Reading a finished migration releases the source lock (SSH qm/pct unlock):
     // a token only triggers that side effect when it may migrate.
     const mayReleaseMigrationLock = !isToken || !!principal.scopes?.includes('vms:migrate')
 
@@ -783,7 +802,7 @@ async function handler(
       console.error('Failed to fetch task status:', e)
       const stored = await findStoredTask(connectionId, node, decodedUpid)
 
-      if (stored) return NextResponse.json(storedTaskResponse(stored, node))
+      if (stored) return NextResponse.json(await taskForCaller(storedTaskResponse(stored, node)))
 
       return NextResponse.json({ error: `Failed to fetch task status: ${e.message}` }, { status: 500 })
     }
@@ -830,7 +849,7 @@ async function handler(
         const vmid = status?.id || ''
         if (mayReleaseMigrationLock && vmid && (taskType === 'qmigrate' || taskType.includes('migrate'))) {
           await handleSourceVmCleanupAfterMigration({
-            connection, connectionId, node, vmid,
+            connection, connectionId, node, vmid, guestType: taskType === 'vzmigrate' ? 'lxc' : 'qemu',
           })
         }
       } else if (exit.includes('received interrupt') || exit.includes('interrupted by user')) {
@@ -846,7 +865,7 @@ async function handler(
           const vmid = status?.id || ''
           if (mayReleaseMigrationLock && vmid && (taskType === 'qmigrate' || taskType.includes('migrate'))) {
             await handleSourceVmCleanupAfterMigration({
-              connection, connectionId, node, vmid,
+              connection, connectionId, node, vmid, guestType: taskType === 'vzmigrate' ? 'lxc' : 'qemu',
             })
           }
         } else {
@@ -903,7 +922,7 @@ async function handler(
       logs: truncatedLogs.map(l => ({ n: l?.n || 0, t: l?.t || '' }))
     }
 
-    return NextResponse.json(response)
+    return NextResponse.json(await taskForCaller(response))
   } catch (error: any) {
     console.error('Error in task details API:', error)
 

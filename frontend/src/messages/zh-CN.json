@@ -162,6 +162,21 @@
         "changes": "变更跟踪",
         "availability": "可用性历史"
       }
+    },
+    "supportBundle": {
+      "title": "支持包",
+      "description": "在 ProxCenter 主机上运行：收集日志和状态，屏蔽所有机密，并为 ProxCenter 支持团队加密归档。请将 .p7m 文件发送至 support@proxcenter.io。",
+      "descriptionHa": "在每个节点上运行：收集日志和状态，屏蔽所有机密，并为 ProxCenter 支持团队加密归档。请将各 .p7m 文件发送至 support@proxcenter.io。",
+      "logs": "日志",
+      "range": {
+        "24h": "最近 24 小时",
+        "72h": "最近 72 小时",
+        "7d": "最近 7 天"
+      },
+      "anonymize": "匿名化地址和名称",
+      "command": "命令",
+      "copy": "复制命令",
+      "copied": "已复制"
     }
   },
   "common": {
@@ -2604,7 +2619,8 @@
         "pbs_datastore_offline": "数据存储 {datastore} 因维护而离线，保持不变。"
       }
     },
-    "pbsUpdatesUpgradeSshHint": "在此连接上启用 SSH（设置 > 连接），即可从 ProxCenter 安装更新。"
+    "pbsUpdatesUpgradeSshHint": "在此连接上启用 SSH（设置 > 连接），即可从 ProxCenter 安装更新。",
+    "storageSnippetsHint": "无法通过 Proxmox API 上传 snippet：请将文件放到节点上该存储的 snippets 文件夹中（local 为 /var/lib/vz/snippets）。"
   },
   "inventoryPage": {
     "newTag": "新标签...",
@@ -3074,7 +3090,11 @@
       "testConsole": "控制台",
       "testStop": "停止测试",
       "testBlocksCutover": "请在切换前停止正在运行的测试",
-      "testRowLabel": "测试"
+      "testRowLabel": "测试",
+      "nodeDownloadsToggle": "节点无法直接访问互联网？",
+      "nodeDownloadsBody": "在 Proxmox 的 数据中心 > 选项 > HTTP 代理 中设置代理：准备过程会像 apt 一样通过该代理下载。或者在另一台机器上下载以下文件，按所示位置复制到节点后重试。",
+      "nodeDownloadsCopy": "复制",
+      "nodeDownloadsCopied": "已复制"
     },
     "extDashboard": {
       "hosts": "主机",
@@ -3649,6 +3669,7 @@
       "addRefused": {
         "pool": "备份资源池 {pool}：客户机通过资源池加入",
         "other_node": "仅在节点 {node} 上运行，而不是客户机所在的节点",
+        "other_node_vdc": "仅在一台主机上运行，不是此来宾所在的主机",
         "already": "已选中此客户机",
         "no_selection": "未选中任何客户机"
       }
@@ -3950,7 +3971,13 @@
           "sun": "周日"
         }
       }
-    }
+    },
+    "deleteBackupTitle": "删除备份",
+    "deleteBackupLocation": "位置",
+    "deleteBackupWarning": "备份将被永久删除，此操作无法撤销。",
+    "deleteBackupAction": "删除备份",
+    "deleteBackupProtected": "受保护的备份：请先取消保护再删除。",
+    "deleteBackupPending": "删除已开始：Proxmox 仍在处理中，请稍后刷新。"
   },
   "backup": {
     "notifAuto": "自动",
@@ -5234,7 +5261,8 @@
       "syslog_forwarding": "Syslog / SIEM 转发",
       "platform_status": "平台状态",
       "backup_restore_drills": "备份恢复演练",
-      "gpu_management": "GPU 管理"
+      "gpu_management": "GPU 管理",
+      "showback": "vDC 成本展示"
     },
     "categoryLabels": {
       "infrastructure": "基础设施",
@@ -7295,6 +7323,10 @@
       "checks": {
         "target_vmids": "目标 VMID 可用性",
         "target_qemu": "目标 qemu-server 版本",
+        "target_pve_container": "目标 pve-container 版本",
+        "container_idmap": "容器 ID 映射",
+        "container_raw_mount": "容器原始 LXC 挂载条目",
+        "unreplicable_container": "可复制的容器",
         "source_health": "源存储健康状态",
         "target_health": "目标存储健康状态",
         "target_space": "目标池容量",
@@ -7325,7 +7357,7 @@
       "totalSnaps": "快照总数",
       "orphans": "孤立快照",
       "clusters": "集群",
-      "searchPlaceholder": "搜索集群、池、镜像、快照、VMID、虚拟机名称…",
+      "searchPlaceholder": "搜索集群、池、镜像、快照、VMID、客户机名称…",
       "allClusters": "所有集群",
       "allStatuses": "所有状态",
       "activeJobs": "活动任务",
@@ -7336,7 +7368,7 @@
       "cluster": "集群",
       "pool": "池",
       "image": "镜像",
-      "vm": "虚拟机",
+      "vm": "客户机",
       "snapshot": "快照",
       "age": "存在时长",
       "imageSize": "镜像大小",
@@ -7372,7 +7404,7 @@
       "suspended": "已暂停（测试进行中）",
       "replicaStarted": "已跳过：其副本已在灾备站点启动",
       "pending": "等待中",
-      "noMatch": "无匹配的虚拟机",
+      "noMatch": "无匹配的客户机",
       "partial": "部分同步",
       "failedOver": "已故障转移",
       "skipped": "已跳过（客户机忙碌）",
@@ -7394,12 +7426,12 @@
       "primary": "主站点",
       "disasterRecovery": "灾备",
       "nodes": "节点",
-      "vms": "虚拟机",
+      "vms": "客户机",
       "connected": "已连接",
       "degraded": "降级",
       "noConnection": "无连接",
-      "protectedVms": "受保护的 VM",
-      "unprotectedVms": "未保护的 VM",
+      "protectedVms": "受保护的客户机",
+      "unprotectedVms": "未保护的客户机",
       "avgRpo": "平均 RPO",
       "lastSync": "最近同步",
       "concurrentJobs": "并发",
@@ -7438,12 +7470,13 @@
       "nextSync": "下次同步",
       "retryBadge": "重试 {count}/{max}，{in} 后",
       "retryTooltip": "已计划自动重试 {count}/{max}，时间 {at}",
-      "perVmTitle": "单机状态",
-      "perVmEmpty": "暂无单机状态。将在下次同步时开始记录。",
+      "perVmTitle": "各客户机状态",
+      "perVmEmpty": "暂无每台客户机的状态。将在下次同步时开始记录。",
+      "unnamedJob": "复制任务",
       "bandwidthHistory": "带宽历史",
       "bandwidthHistoryEmpty": "暂无样本。图表将随每次同步逐步填充。",
       "deleteConfirmTitle": "删除复制任务",
-      "deleteConfirmDesc": "这将删除复制任务及其本地历史记录。虚拟机及其磁盘不会受到影响。",
+      "deleteConfirmDesc": "这将删除复制任务及其本地历史记录。客户机及其磁盘不会受到影响。",
       "deleteOrphansNote": "存储上可能留有镜像快照。请在“快照”选项卡中检查孤立快照。",
       "source": "源",
       "target": "目标",
@@ -7453,15 +7486,15 @@
       "throughput": "吞吐量",
       "bandwidth": "带宽",
       "actions": "操作",
-      "deleteJobInUse": "此作业保护着恢复计划 {plans} 中的虚拟机。请先将其从计划中移除，或删除该计划，再删除此作业。",
+      "deleteJobInUse": "此作业保护着恢复计划 {plans} 中的客户机。请先将其从计划中移除，或删除该计划，再删除此作业。",
       "deleteJobRunning": "此作业正在同步中。请在同步完成后重试。",
       "syncNow": "立即同步",
       "resume": "恢复",
       "pause": "暂停",
       "recentLogs": "最近日志",
-      "searchPlaceholder": "搜索 VM...",
+      "searchPlaceholder": "搜索客户机...",
       "noJobs": "未配置复制任务",
-      "noJobsDesc": "创建任务，通过 Ceph RBD 或 ZFS 在站点之间复制虚拟机。",
+      "noJobsDesc": "创建任务，通过 Ceph RBD 或 ZFS 在站点之间复制客户机。",
       "noJobFound": "未找到任务",
       "noJobFoundDesc": "修改您的过滤条件或创建新的复制任务。",
       "selectJob": "选择一个任务以查看详情。",
@@ -7480,11 +7513,12 @@
     "plans": {
       "planName": "计划",
       "sourceDestination": "源 / 目标",
+      "guests": "客户机",
       "lastTest": "最近测试",
       "neverTested": "从未测试",
       "testOverdue": "测试过期（>30天）",
       "noPlans": "无恢复计划",
-      "noPlansDesc": "创建恢复计划以定义受保护 VM 的故障转移流程。",
+      "noPlansDesc": "创建恢复计划以定义受保护客户机的故障转移流程。",
       "selectPlan": "选择一个计划以查看详情。",
       "tierCritical": "关键",
       "tierImportant": "重要",
@@ -7516,13 +7550,17 @@
       "title": "创建复制任务",
       "name": "任务名称",
       "namePlaceholder": "例如：生产数据库复制",
-      "nameHelp": "可选。显示在虚拟机列表上方的标题",
+      "nameHelp": "可选。显示在客户机列表上方的标题",
       "sourceCluster": "源集群",
-      "selectVMs": "选择 VM",
-      "searchVMs": "搜索 VM...",
-      "noVMs": "无可用 VM",
-      "noTags": "在源 VM 上未找到标签",
-      "selectedCount": "已选择 {count} 个 VM",
+      "selectVMs": "选择客户机",
+      "guestsToggle": "客户机",
+      "tagsToggle": "标签",
+      "searchVMs": "搜索客户机...",
+      "noVMs": "无可用客户机",
+      "noTags": "在源客户机上未找到标签",
+      "tagGuestCount": "{count} 个客户机",
+      "tagsSelectedSummary": "已选择 {tags} 个标签，当前匹配 {count} 个客户机",
+      "selectedCount": "已选择 {count} 个客户机",
       "targetCluster": "目标集群",
       "targetPool": "目标资源池",
       "selectCluster": "选择集群",
@@ -7539,7 +7577,7 @@
       "rateLimit": "速率限制",
       "rateLimitHelp": "0 = 无限制",
       "onlineMode": "在线模式",
-      "onlineModeDesc": "在 VM 运行时进行复制（可能影响性能）",
+      "onlineModeDesc": "在客户机运行时进行复制（可能影响性能）",
       "create": "创建任务",
       "sshCheckTitle": "SSH 连接检查",
       "sshChecking": "正在检查集群间的直连 SSH 连接...",
@@ -7554,9 +7592,9 @@
       "retentionTarget": "目标端（灾备）保留数量",
       "retentionTargetHelp": "灾备端保留更多快照意味着更多恢复点，但会占用更多存储容量。",
       "vmidPrefix": "VMID 前缀",
-      "vmidPrefixHelp": "添加到目标集群 VM ID 的前缀（例如前缀 9 + VM 100 = 9100）。留空或填 0 以保持相同 VMID。",
+      "vmidPrefixHelp": "添加到目标集群客户机 ID 的前缀（例如前缀 9 + 客户机 100 = 9100）。留空或填 0 以保持相同 VMID。",
       "replicaName": "副本名称",
-      "replicaNameHelp": "在目标集群上为复制的虚拟机名称添加的前缀和后缀，避免将容灾副本误认为生产虚拟机。留空则保留源名称。仅支持字母、数字和连字符。",
+      "replicaNameHelp": "在目标集群上为复制的客户机名称添加的前缀和后缀，避免将容灾副本误认为生产客户机。留空则保留源名称。仅支持字母、数字和连字符。",
       "replicaNamePrefix": "前缀",
       "replicaNameSuffix": "后缀",
       "replicaNameError": {
@@ -7574,11 +7612,12 @@
       "targetStorage": "目标存储",
       "selectStorage": "选择存储和节点",
       "targetNode": "目标节点",
-      "zfsNodeHint": "ZFS 是节点本地存储：副本保存在此节点上，灾备虚拟机也在此节点上启动。",
-      "vmMixedStorage": "此虚拟机具有 ZFS 以外的磁盘，无法使用 ZFS 复制。",
+      "zfsNodeHint": "ZFS 是节点本地存储：副本保存在此节点上，灾备客户机也在此节点上启动。",
+      "vmMixedStorage": "此客户机具有 ZFS 以外的磁盘，无法使用 ZFS 复制。",
       "vmMixedStorageWarn": "仅复制 Ceph RBD 磁盘，其他磁盘将被跳过。",
       "vmAlreadyReplicated": "已由 {job} 复制",
-      "vmUnsupportedDisk": "此虚拟机具有不受支持的磁盘引用，例如直通磁盘。",
+      "vmUnsupportedDisk": "此客户机有无法复制的磁盘，例如直通磁盘或位于复制存储之外的容器卷。",
+      "ctUnsupportedMount": "此容器有绑定挂载点或设备挂载点，无法复制。",
       "sshChecks": "节点间 SSH 连接",
       "createFailed": "无法创建复制任务：{error}"
     },
@@ -7649,7 +7688,8 @@
       "blocked": {
         "noDisk": "没有 {engine} 磁盘",
         "unsupported": "不支持的磁盘",
-        "mixed": "存在 {engine} 之外的磁盘"
+        "mixed": "存在 {engine} 之外的磁盘",
+        "mount": "绑定或设备挂载"
       }
     },
     "createPlan": {
@@ -7657,26 +7697,26 @@
       "editTitle": "编辑恢复计划",
       "name": "计划名称",
       "description": "描述",
-      "selectReplicatedVMs": "选择已复制的 VM",
-      "noReplicatedVMs": "未找到已复制的 VM。请先创建复制任务。",
+      "selectReplicatedVMs": "选择已复制的客户机",
+      "noReplicatedVMs": "未找到已复制的客户机。请先创建复制任务。",
       "assignVMs": "启动顺序与层级",
       "create": "创建计划",
       "vmInOtherPlans": "也在计划中：{plans}"
     },
     "failover": {
       "testTitle": "测试故障转移",
-      "testDescription": "这将执行一次非破坏性的测试故障转移。VM 将在灾备站点启动，不影响主站点。",
+      "testDescription": "这将执行一次非破坏性的测试故障转移。客户机将在灾备站点启动，不影响主站点。",
       "failoverTitle": "执行故障转移",
-      "failoverDescription": "警告：这将把此计划中的所有 VM 故障转移到灾备站点。主站点的 VM 将被停止。",
+      "failoverDescription": "警告：这将把此计划中的所有客户机故障转移到灾备站点。主站点的客户机将被停止。",
       "failbackTitle": "执行故障回切",
-      "failbackDescription": "警告：这将把所有 VM 回切到主站点。灾备站点的 VM 将被停止并同步数据。",
+      "failbackDescription": "警告：这将把所有客户机回切到主站点。灾备站点的客户机将被停止并同步数据。",
       "typeToConfirm": "输入 \"{name}\" 以确认此操作：",
       "inProgress": "操作进行中...",
       "networkIsolated": "网络已隔离",
       "networkIsolation": "网络隔离",
-      "networkIsolationHelp": "灾备 VM 启动时会关闭所有网络接口。关闭此选项可测试接口连接到已映射目标网桥的情况。",
+      "networkIsolationHelp": "灾备客户机启动时会关闭所有网络接口。关闭此选项可测试接口连接到已映射目标网桥的情况。",
       "networkConnected": "网络已连接",
-      "networkConnectedWarning": "灾备 VM 将使用其生产地址在已映射的目标网桥上启动。仅当灾备站点未与生产网络桥接时才运行此选项，否则地址会发生冲突。",
+      "networkConnectedWarning": "灾备客户机将使用其生产地址在已映射的目标网桥上启动。仅当灾备站点未与生产网络桥接时才运行此选项，否则地址会发生冲突。",
       "screenshotDelayLabel": "启动截图延迟",
       "screenshotDelayHelp": "捕获每个控制台之前的等待时间，以便较慢的客户机到达登录界面。默认 {seconds} 秒。",
       "screenshotDelayInvalid": "请输入 {min} 到 {max} 之间的整数秒数。",
@@ -7693,26 +7733,26 @@
       "stopped": "已停止",
       "disksRolledBack": "RBD 磁盘已回滚",
       "jobsResumed": "复制任务已恢复",
-      "testActiveBanner": "于 {date} 启动的测试故障转移正在等待清理。测试 VM 可能仍在灾备站点上运行。",
+      "testActiveBanner": "于 {date} 启动的测试故障转移正在等待清理。测试客户机可能仍在灾备站点上运行。",
       "testConflict": "此计划已有一个测试故障转移正在进行。请先清理它。",
       "restorePoint": "恢复点",
       "restorePointLatest": "最新（默认）",
       "restorePointChoose": "选择恢复点",
-      "restorePointsHelp": "每个 VM 将从所选的复制快照启动。",
+      "restorePointsHelp": "每台客户机将从所选的复制快照启动。",
       "restorePointsNone": "无恢复点",
       "restorePointsLoadFailed": "无法加载恢复点，将使用最新的复制状态。",
-      "restorePointRebaseWarning": "故障转移到更早的恢复点将永久删除该 VM 更新的灾备快照。",
+      "restorePointRebaseWarning": "故障转移到更早的恢复点将永久删除该客户机更新的灾备快照。",
       "step": {
-        "fencing": "正在停止源虚拟机",
+        "fencing": "正在停止源客户机",
         "restoring": "正在回滚到所选恢复点",
         "starting": "正在 DR 站点上启动",
-        "fencing_dr": "正在停止 DR 虚拟机",
+        "fencing_dr": "正在停止 DR 客户机",
         "final_sync": "正在应用最终增量",
         "starting_source": "正在源站点上启动",
         "reprotect": "正在重新保护"
       },
       "completeTitle": "故障转移完成",
-      "completeVMs": "虚拟机现已在 DR 站点运行",
+      "completeVMs": "客户机现已在 DR 站点运行",
       "completeLocked": "复制已锁定，计划已故障转移——故障回复将恢复原状。",
       "clonesDestroyed": "克隆已销毁，配置已恢复",
       "testActiveConflict": "测试故障转移正在进行。请先执行清理，再启动此操作。",
@@ -7722,16 +7762,16 @@
       "phase1Title": "反向复制进行中",
       "colLastSync": "上次反向同步",
       "colTransferred": "已传输",
-      "phase1Help": "反向复制正在运行，DR 虚拟机保持在线。当最后一次同步足够新时，即可执行切换。",
+      "phase1Help": "反向复制正在运行，DR 客户机保持在线。当最后一次同步足够新时，即可执行切换。",
       "neverSynced": "尚无反向同步",
       "passFailed": "上次同步失败，将自动重试",
-      "cutoverNotReady": "正在等待每台虚拟机完成首次反向同步",
+      "cutoverNotReady": "正在等待每台客户机完成首次反向同步",
       "cutover": "切换",
-      "cutoverConfirm": "停止 DR 虚拟机，应用最终增量并启动源虚拟机？",
+      "cutoverConfirm": "停止 DR 客户机，应用最终增量并启动源客户机？",
       "cancelFailback": "取消故障回复",
-      "cancelConfirm": "停止反向复制并将计划恢复为已故障转移状态？虚拟机不会有任何更改。",
+      "cancelConfirm": "停止反向复制并将计划恢复为已故障转移状态？客户机不会有任何更改。",
       "completeTitle": "故障回复完成",
-      "completeReprotected": "源虚拟机正在运行，复制已恢复原方向的保护。",
+      "completeReprotected": "源客户机正在运行，复制已恢复原方向的保护。",
       "pass": {
         "aligning": "正在将源虚拟机对齐到两个站点共有的最新快照",
         "transferring": "正在发送磁盘 {disk}/{disks}",
@@ -7742,19 +7782,21 @@
     "screenshots": {
       "view": "查看启动截图",
       "capturedAt": "截图时间",
-      "stepBoot": "正在启动虚拟机",
+      "stepBoot": "正在启动客户机",
       "stepStabilize": "等待系统稳定",
       "stepCapture": "正在捕获启动截图"
     },
     "emergencyDR": {
       "title": "紧急灾难恢复",
-      "noVMs": "无灾备就绪的 VM",
+      "noVMs": "无灾备就绪的客户机",
       "noVMsDesc": "配置复制任务以启用紧急灾难恢复。",
-      "drReadyVMs": "灾备就绪的 VM",
+      "drReadyVMs": "灾备就绪的客户机",
+      "guestCount": "{count} 个客户机",
+      "startingInBackground": "客户机正在后台启动，其状态稍后会更新。",
       "inPlans": "在计划中",
       "standalone": "独立",
       "replicationHealth": "复制健康状况",
-      "vmName": "VM 名称",
+      "vmName": "客户机名称",
       "sourceVMID": "源 VMID",
       "drVMID": "灾备 VMID",
       "replicaState": "副本",
@@ -7766,12 +7808,12 @@
       "rpo": "RPO",
       "tier": "层级",
       "actions": "操作",
-      "startVM": "在灾备站点启动 VM",
+      "startVM": "在灾备站点启动客户机",
       "startVMAlreadyStarted": "副本已启动",
-      "stopVM": "在灾备站点停止 VM",
+      "stopVM": "在灾备站点停止客户机",
       "stopVMAlreadyStopped": "副本已停止",
       "emergencyFailover": "紧急故障转移",
-      "standaloneTitle": "独立 VM",
+      "standaloneTitle": "独立客户机",
       "vmStarted": "{name}（VMID {vmid}）已在灾备站点启动",
       "stopVMTitle": "在灾备站点停止 {name}？",
       "stopVMBody": "灾备副本（VMID {vmid}）将被关闭。除非在下方恢复，否则其复制作业将保持暂停。",
@@ -7789,26 +7831,34 @@
       "restorePointKeepsNewer": "副本从该快照启动，更新的还原点会保留：停止副本并恢复复制会把镜像前滚到最新的还原点。",
       "startReplica": "在 DR 站点启动副本（测试，不是故障转移）",
       "stopReplica": "在 DR 站点停止副本",
-      "failoverVM": "故障转移此虚拟机",
-      "failbackVM": "故障回切此虚拟机",
-      "openGuestFailback": "打开此虚拟机的故障回切",
+      "failoverVM": "故障转移此客户机",
+      "failbackVM": "故障回切此客户机",
+      "openGuestFailback": "打开此客户机的故障回切",
       "guestFailingOver": "故障转移进行中",
       "guestFailedOver": "已故障转移：生产在 DR 站点运行",
       "guestFailingBack": "正在回切到源站点",
-      "guestActionsLocked": "此虚拟机已故障转移：副本就是生产。请使用其故障回切。",
-      "guestBusy": "有一个执行正在处理此虚拟机",
+      "guestActionsLocked": "此客户机已故障转移：副本就是生产。请使用其故障回切。",
+      "guestBusy": "有一个执行正在处理此客户机",
       "planBusyForGuest": "计划正忙：请等待其执行结束",
       "planGuestsOver": "{over, plural, other {{total} 个客户机中有 # 个已故障转移}}",
-      "planFailbackPartial": "将此计划中每个已故障转移的客户机带回源站点"
+      "planFailbackPartial": "将此计划中每个已故障转移的客户机带回源站点",
+      "colGuest": "计划 / 客户机",
+      "colVmid": "VMID",
+      "replicasStarted": "已启动 {started}/{total}",
+      "oldestSyncHint": "计划内客户机中最早的上次同步",
+      "planActions": "计划操作",
+      "expandPlan": "显示客户机",
+      "collapsePlan": "隐藏客户机",
+      "oldestSyncHintStandalone": "独立客户机中最早的上次同步"
     },
     "simulation": {
       "title": "节点故障模拟",
-      "subtitle": "点击节点模拟故障，查看 VM 如何重新分布",
+      "subtitle": "点击节点模拟故障，查看客户机如何重新分布",
       "selectCluster": "选择集群",
       "hosts": "主机",
       "avgCpu": "平均 CPU",
       "avgMemory": "平均内存",
-      "vmsAssigned": "VM",
+      "vmsAssigned": "客户机",
       "clickToFail": "点击模拟故障",
       "clickToReactivate": "点击重新激活",
       "failed": "已故障",
@@ -7822,7 +7872,7 @@
       "healthScore": "健康评分",
       "before": "之前",
       "after": "之后（预测）",
-      "affectedVms": "受影响的 VM",
+      "affectedVms": "受影响的客户机",
       "vmid": "VMID",
       "vmName": "名称",
       "vcpus": "vCPU",
@@ -7857,20 +7907,20 @@
     "discoveryLoading": "正在发现复制存储…",
     "guestDR": {
       "failoverTitle": "将 {name} 故障转移到 DR 站点",
-      "failoverDescription": "单台虚拟机的生产故障转移。其源虚拟机被停止，副本（VMID {vmid}）在 DR 站点接管，较新的恢复点将被丢弃。此虚拟机的复制将暂停，直到故障回切。",
+      "failoverDescription": "单个客户机的生产故障转移。其源客户机被停止，副本（VMID {vmid}）在 DR 站点接管，较新的恢复点将被丢弃。此客户机的复制将暂停，直到故障回切。",
       "failoverSiblings": "{count, plural, =0 {计划中的其他客户机不受影响。} other {计划中的其他 # 个客户机继续复制。}}",
       "typeToConfirm": "输入 {name} 以确认",
-      "confirmFailover": "故障转移此虚拟机",
+      "confirmFailover": "故障转移此客户机",
       "inProgress": "故障转移进行中",
       "failoverDone": "{name} 以 VMID {vmid} 在 DR 站点运行。其复制将暂停，直到故障回切。",
       "failoverFailed": "{name} 的故障转移未完成。其源虚拟机已停止：请使用故障回切将其带回。",
-      "failoverUntouched": "{name} 的故障转移在任何更改之前停止：该虚拟机仍在复制。",
+      "failoverUntouched": "{name} 的故障转移在任何更改之前停止：该客户机仍在复制。",
       "failbackTitle": "将 {name} 故障回切到源站点",
-      "failbackDescription": "反向复制会在副本保持在线的同时，把 {name} 在 DR 站点写入的数据复制回源站点。当最近一次反向同步足够新时触发切换：副本停止，应用最后的增量，然后启动源虚拟机。",
+      "failbackDescription": "反向复制会在副本保持在线的同时，把 {name} 在 DR 站点写入的数据复制回源站点。当最近一次反向同步足够新时触发切换：副本停止，应用最后的增量，然后启动源客户机。",
       "startFailback": "开始故障回切",
       "cutoverInProgress": "切换进行中",
-      "cutoverConfirm": "停止 {name} 的副本，应用最后的增量并启动源虚拟机？",
-      "cancelConfirm": "停止 {name} 的反向复制并保持其故障转移状态？虚拟机不会有任何更改。",
+      "cutoverConfirm": "停止 {name} 的副本，应用最后的增量并启动源客户机？",
+      "cancelConfirm": "停止 {name} 的反向复制并保持其故障转移状态？客户机不会有任何更改。",
       "failbackDone": "{name} 已再次在源站点运行，复制按原方向保护它。",
       "cutoverFailed": "{name} 的切换失败。反向复制继续：请修复原因并重新运行切换。",
       "flowFrom": "在灾备站点运行",
@@ -8158,6 +8208,16 @@
         "failed": "失败"
       },
       "loadFailed": "无法加载部署列表：{error}"
+    },
+    "customCloudInitFile": {
+      "file": "自定义 cloud-init 文件",
+      "slot": "文件用途",
+      "slotVendor": "添加到生成的设置中（保留用户、SSH 密钥和密码）",
+      "slotUser": "替换生成的设置",
+      "help": "由管理员放在内容类型为 Snippets 的存储上的文件，例如 local:snippets/base.yaml。ProxCenter 不会写入该文件。",
+      "invalid": "格式应为 存储:snippets/文件，例如 local:snippets/base.yaml",
+      "missingOnNode": "目标节点上没有此文件：部署将被拒绝。",
+      "noneOnNode": "此节点上没有 snippet 文件。"
     }
   },
   "console": {
@@ -8176,6 +8236,18 @@
     "loadingConsole": "正在加载控制台...",
     "serialConsole": "串行控制台",
     "noGraphicalPreview": "无图形预览"
+  },
+  "consoleWindows": {
+    "bar": "已打开的控制台",
+    "overview": "显示所有控制台",
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "还原",
+    "openInTab": "在新窗口中打开",
+    "close": "关闭",
+    "reconnect": "已断开，点击重新连接",
+    "closeAll": "关闭所有控制台",
+    "demoScreen": "模拟控制台（演示模式）"
   },
   "errors": {
     "serverError": "服务器错误",
@@ -8561,7 +8633,6 @@
           "storage": "目标存储",
           "vmid": "VMID",
           "targetResources": "目标容量",
-          "guestType": "客户机类型",
           "sourceVm": "源 VM",
           "allClear": "前置条件",
           "actionFailed": "操作失败",
@@ -8572,7 +8643,10 @@
           "ssh": "SSH",
           "portability": "可移植性",
           "cdrom": "CD-ROM",
-          "pool": "池"
+          "pool": "池",
+          "vdc": "vDC",
+          "backupJobs": "备份任务",
+          "deleteSource": "删除源"
         },
         "siteRecoveryShared": "由复制任务“{name}”覆盖，该任务还覆盖其他 {count} 个客户机",
         "siteRecoveryOnly": "由复制任务“{name}”覆盖",
@@ -8580,7 +8654,6 @@
         "siteRecoveryHintShared": "该任务还复制 {vmids}，因此删除任务也会停止复制这些客户机。迁移后，请将此客户机从任务中移除或更改任务目标。",
         "siteRecoveryHintTag": "该任务按标签选择客户机，因此此客户机离开集群后将不再匹配。迁移后，请将其从任务中移除或更改任务目标。",
         "detail": {
-          "guestType": "仅限 QEMU 虚拟机",
           "sourceVm": "无法读取配置",
           "haRules": "{count} 条规则，不会在目标上重新创建",
           "checkFailed": "无法验证",
@@ -8609,14 +8682,16 @@
           "isoDetached": "{isos} 将被弹出",
           "poolNotCarried": "离开池 {pool}，在目标上不加入任何池",
           "vmidReusable": "{vmid} 在源集群上重新空闲，源集群从 {lower} 到 {last} 分配新 ID",
-          "storageFormat": "{sourceType} 磁盘无法离线复制到 {targetType}（{storage}）"
+          "storageFormat": "{sourceType} 磁盘无法离线复制到 {targetType}（{storage}）",
+          "storageNoRootdir": "{storage} 无法存储容器",
+          "containerInVdc": "属于 vDC {vdc}：只有虚拟机会加入目标上的 vDC",
+          "containerRestart": "停止、复制（{size} GiB），然后在目标上启动",
+          "backupJobsKept": "源令牌缺少 Sys.Modify：VMID 将保留在备份任务中",
+          "deleteNotAllowed": "您没有此客户机的 {permission} 权限：请取消勾选删除源"
         }
       },
       "storage": "存储",
       "tabLabel": "跨集群迁移",
-      "source": "源",
-      "lxcNotSupported": "不支持 LXC 容器",
-      "lxcNotSupportedDesc": "跨集群迁移目前仅支持 QEMU/KVM 虚拟机。对于 LXC 容器，建议使用备份/恢复或手动迁移。",
       "haNotSupported": "HA 管理的 VM 无法进行跨集群迁移",
       "haNotSupportedDesc": "此 VM 由高可用性（HA）管理",
       "haInGroup": "在组 \"{group}\" 中",
@@ -8639,9 +8714,8 @@
       "useNextFreeVmid": "使用下一个可用 ID",
       "bandwidthLimit": "带宽限制（KiB/s）",
       "bandwidthLimitHelp": "留空表示无限制",
-      "deleteSourceVm": "迁移后删除源 VM",
-      "deleteSourceVmDesc": "默认情况下，源 VM 将保持停止状态",
-      "deleteSourceRequiresSsh": "需要在源连接上启用SSH才能在迁移后解锁和删除虚拟机",
+      "deleteSourceVm": "迁移后删除源",
+      "deleteSourceVmDesc": "默认情况下，源将保留并处于停止状态",
       "liveMigration": "在线迁移（实时）",
       "liveMigrationDesc": "迁移期间 VM 将保持运行（最小停机时间）",
       "vmStopped": "VM 已停止 - 将使用离线迁移",
@@ -8652,8 +8726,8 @@
       "disks": "{count} 个磁盘（{size} GiB）",
       "disksPlural": "{count} 个磁盘（{size} GiB）",
       "sshNotEnabled": "源连接未启用 SSH",
-      "sshNotEnabledDesc": "迁移后源 VM 将保持锁定（lock: migrate）。您需要手动将其解锁：",
-      "sshUnlockCommand": "qm unlock {vmid}",
+      "sshNotEnabledDesc": "迁移后源将保持锁定（lock: migrate），除非您随迁移一并删除它。手动解锁：",
+      "sshUnlockCommand": "{tool} unlock {vmid}",
       "handover": {
         "label": "无需复制（共享存储）",
         "reasonSshSource": "必须在源连接上启用 SSH",
@@ -8666,7 +8740,10 @@
         "submit": "无需复制迁移",
         "shutdown": "关机",
         "startFailed": "已无需复制迁移，但在目标上启动失败：{error}"
-      }
+      },
+      "deleteSourceByTask": "没有 SSH 时，Proxmox 会自行删除源，随后 ProxCenter 移除其在池、ACL、防火墙和备份任务中的条目",
+      "ctStopped": "容器已停止：将被复制，然后保持停止",
+      "sourceDisks": "{count} 个磁盘，{size, number} GiB"
     },
     "confirmRemoveHardwareTitle": "移除硬件",
     "confirmDeleteHardware": "确定要移除硬件 {id} 吗？此操作无法撤销。",
@@ -9269,6 +9346,8 @@
       "familyNone": "无",
       "familiesCount": "{count} 种类型",
       "unavailableHistory": "{nodes} 的归档不可用：其任务来自 ProxCenter 保存的副本",
+      "searchVdc": "搜索类型、虚拟机、用户",
+      "unavailableVdc": "部分归档无法读取：此历史记录可能不完整",
       "fromHistory": "来自 ProxCenter 保存的副本：节点未响应",
       "retentionTitle": "任务历史保留期",
       "retentionInfo": "ProxCenter 将任务副本保留 {days} 天",
@@ -9642,7 +9721,7 @@
     "helpResourceWeightsDesc": "设为 0 以忽略某种资源。设为 2 获得最高优先级。例如，内存=1 CPU=0.3 存储=0 意味着 DRS 主要关注内存平衡。",
     "excludedFromDRS": "已从 DRS 排除",
     "placementConstraints": "来宾放置",
-    "placementConstraintsDesc": "部分来宾的可用目标比其他来宾少：其使用的网桥、SDN VNet 或存储仅存在于部分节点上。异构集群是正常形态，无需纠正；负载在每组节点内部均衡，只有没有任何其他节点的来宾才值得关注。",
+    "placementConstraintsDesc": "部分来宾的可用目标比其他来宾少：其使用的网桥、SDN VNet 或存储仅存在于部分节点上，或 Proxmox HA 规则将其保留在某些节点上。异构集群是正常形态，无需纠正；负载在每组节点内部均衡，只有没有任何其他节点的来宾才值得关注。",
     "balancingDomainsTitle": "均衡域",
     "domainGuests": "{count, plural, other {# 个来宾}}",
     "domainSpread": "差值 {value} 分",
@@ -9726,8 +9805,15 @@
     "pinnedReasons": {
       "noTarget": "没有其他节点提供此虚拟机的网络或存储",
       "network": "网络 {resource} 在节点 {node} 上不可用",
-      "storage": "存储 {resource} 在节点 {node} 上不可用"
-    }
+      "storage": "存储 {resource} 在节点 {node} 上不可用",
+      "haRule": "Proxmox HA 规则 {resource} 使此虚拟机不在节点 {node} 上运行"
+    },
+    "typeNodeAntiAffinity": "节点排除",
+    "sourceProxmoxHa": "Proxmox HA",
+    "rulesFromProxmoxHa": "<strong>{count}</strong> 条规则来自 Proxmox VE HA：DRS 不会提出它们禁止的迁移。请在 Proxmox VE 中编辑这些规则。",
+    "limitHaRuleShort": "HA 规则 {resource}",
+    "limitHaRule": "Proxmox HA 规则 {resource} 允许 {nodes}",
+    "placementConstrainedHa": "HA 规则"
   },
   "usersPage": {
     "currentRoles": "当前角色",
@@ -11996,6 +12082,7 @@
     "deleteSharedVnetHint": "该网络仅从此 vDC 移除，并保留在您的其他 vDC 上。它会随最后一个 vDC 一起删除。"
   },
   "vdc": {
+    "standardStorage": "标准存储",
     "catalogGrantTitle": "目录",
     "catalogGrantHint": "将服务提供方的自定义镜像和蓝图授权给此 vDC。租户会在其目录中看到它们，且只能在此 vDC 中部署；已共享给所有租户的条目仅供参考列出。",
     "catalogGrantImages": "自定义镜像",
@@ -12507,9 +12594,53 @@
         "type": "类型",
         "nodes": "节点",
         "mtu": "MTU",
-        "ipam": "IPAM"
+        "ipam": "IPAM",
+        "state": "状态",
+        "nodeState": "节点状态"
       },
-      "empty": "未配置 SDN 区域"
+      "empty": "未配置 SDN 区域",
+      "add": "添加区域",
+      "allNodes": "所有节点",
+      "nodeStateOk": "{count, plural, other {在 # 个节点上运行}}",
+      "nodeStatus": {
+        "pending": "未应用",
+        "error": "错误"
+      },
+      "managed": {
+        "vdc": "由 vDC {name} 管理:请在该 vDC 中修改",
+        "vlanPool": "承载 {name} 上各 vDC 的 VLAN 网络:由 ProxCenter 管理",
+        "evpn": "共享 EVPN 区域 {name}:请在 设置 > 虚拟数据中心 > EVPN 区域 中修改",
+        "sharedUplink": "vDC {name} 的共享上行链路"
+      },
+      "notEditableType": "此区域类型在 Proxmox 中管理",
+      "pendingDelete": "删除待处理:应用后完成",
+      "deleteTitle": "删除区域",
+      "deleteConfirm": "删除区域\"{zone}\"?删除操作将处于待处理状态,并在下次应用时生效。只要有 VNet 使用该区域,Proxmox 会拒绝删除。",
+      "dialog": {
+        "createTitle": "添加 SDN 区域",
+        "editTitle": "编辑区域 {zone}",
+        "id": "区域 ID",
+        "idHint": "2 到 8 个小写字母或数字",
+        "type": "类型",
+        "nodes": "节点",
+        "allNodes": "所有节点",
+        "mtu": "MTU",
+        "mtuDefault": "Proxmox 默认值",
+        "ipam": "IPAM",
+        "ipamNone": "无",
+        "dhcp": "DHCP (dnsmasq)",
+        "dhcpNeedsIpam": "DHCP 需要 IPAM",
+        "bridge": "网桥",
+        "bridgeNotVlanAware": "此网桥未启用 VLAN 感知:带标签的流量可能无法通过",
+        "vlanAware": "VLAN 感知",
+        "notVlanAware": "未启用 VLAN 感知",
+        "peers": "对等节点",
+        "peersHint": "VXLAN 端点,以逗号分隔",
+        "peersFromNodes": "集群节点",
+        "optionsFailed": "无法读取节点和网桥:{error}",
+        "stagedNotice": "更改已在 Proxmox 中暂存,将在下次应用时生效。",
+        "nodesHint": "留空表示集群的所有节点"
+      }
     },
     "vnets": {
       "title": "VNets",
@@ -12521,7 +12652,21 @@
         "vlanAware": "VLAN 感知",
         "state": "状态"
       },
-      "empty": "未配置 VNet"
+      "empty": "未配置 VNet",
+      "add": "添加 VNet",
+      "deleteTitle": "删除 VNet",
+      "deleteConfirm": "删除 VNet\"{vnet}\"?删除操作将处于待处理状态,并在下次应用时生效。只要该 VNet 还有子网或虚拟机,Proxmox 会拒绝删除。",
+      "dialog": {
+        "createTitle": "添加 VNet",
+        "editTitle": "编辑 VNet {vnet}",
+        "id": "VNet ID",
+        "zone": "区域",
+        "alias": "别名",
+        "vlanId": "VLAN ID",
+        "vni": "VNI",
+        "vlanAware": "VLAN 感知",
+        "noZone": "请先添加区域:ProxCenter 管理的区域不接受在此处添加 VNet。"
+      }
     },
     "options": {
       "controllers": {
@@ -12600,7 +12745,9 @@
       "loadFailed": "加载失败：{error}"
     },
     "banner": {
-      "pending": "存在未应用的 SDN 更改。单击应用以将其提交到网络。"
+      "pending": "存在未应用的 SDN 更改。单击应用以将其提交到网络。",
+      "nodesPending": "{nodes} 上尚未应用 SDN 配置。应用会将其推送到所有节点。",
+      "nodesError": "{nodes} 上的 SDN 配置出错。请检查这些节点的 /etc/network/interfaces 是否以 source /etc/network/interfaces.d/* 结尾,然后重新应用。"
     },
     "apply": {
       "button": "应用",
@@ -12613,12 +12760,46 @@
       "toast": {
         "applying": "正在应用 SDN 配置...",
         "success": "SDN 配置已应用",
-        "failed": "应用失败：{error}"
+        "failed": "应用失败：{error}",
+        "successNodes": "已在所有节点上应用 SDN 配置 ({count})",
+        "nodesPending": "SDN 配置已应用,但 {nodes} 仍在使用之前的配置",
+        "nodesError": "SDN 配置已应用,但在 {nodes} 上失败"
       },
       "tooltip": {
         "noPending": "没有待处理的更改",
         "noPermission": "需要 connection.manage 权限"
+      },
+      "progress": {
+        "label": "SDN 应用进度",
+        "waiting": "等待 {nodes}",
+        "starting": "正在开始应用 SDN…",
+        "reloading": "正在 {node} 上重新加载网络(第 {index} 个,共 {total} 个)",
+        "confirming": "正在检查节点:{total} 个中已有 {done} 个为最新"
       }
+    },
+    "state": {
+      "new": "新建",
+      "changed": "已修改",
+      "deleted": "已删除"
+    },
+    "subnets": {
+      "button": "子网",
+      "title": "{vnet} 的子网",
+      "empty": "此 VNet 没有子网。",
+      "add": "添加子网",
+      "addTitle": "新建子网",
+      "editTitle": "编辑子网 {cidr}",
+      "cidr": "CIDR",
+      "gateway": "网关",
+      "dhcpRanges": "DHCP 范围",
+      "dhcpRangesHint": "每行一个范围,起始-结束地址",
+      "dnsPrefix": "DNS 区域前缀",
+      "gatewayValue": "网关 {gateway}",
+      "dhcpValue": "DHCP {ranges}",
+      "dnsValue": "DNS {prefix}",
+      "notice": "更改已在 Proxmox 中暂存,将在下次应用时生效。区域启用 DHCP 时才会分配 DHCP 范围。",
+      "deleteTitle": "删除子网",
+      "deleteConfirm": "删除子网 {cidr}?删除操作将处于待处理状态,并在下次应用时生效。"
     }
   },
   "twoFactor": {
@@ -12895,6 +13076,49 @@
     "deletedCaption": "vDC 已删除，样本在采集后保留 {days} 天",
     "emptyDeleted": "此期间没有该 vDC 的样本。",
     "dialogTitleDeleted": "使用量历史：{name}（已删除）"
+  },
+  "vdcShowback": {
+    "tabLabel": "成本展示",
+    "title": "成本展示",
+    "subtitle": "每个 vDC 当月的成本：分配给它的 vCPU、内存、磁盘和虚拟机，按下方价格表计价。基于使用历史计算，不调用 Proxmox。",
+    "month": "月份",
+    "exportFocus": "导出 FOCUS",
+    "exportCsv": "导出 CSV",
+    "unpriced": "{resources} 没有价格，未计入成本。请在下方价格表中设置价格。",
+    "empty": "本月没有记录到 vDC 使用量。",
+    "vdc": "vDC",
+    "tenant": "租户",
+    "total": "合计",
+    "sku": {
+      "vcpu": "vCPU",
+      "ram": "内存",
+      "storage": "磁盘",
+      "vm": "虚拟机"
+    },
+    "apiHint": "FinOps 工具（Finout、Cloudability、Power BI）可直接读取 FOCUS 1.4。按天导出：使用具有 reports:read 范围的 pxc_ 令牌调用 GET /api/v1/admin/showback/export?date=YYYY-MM-DD",
+    "rate": {
+      "vcpuHour": "vCPU / 小时",
+      "ramGibHour": "GiB 内存 / 小时",
+      "storageGibMonth": "GiB 磁盘 / 月",
+      "vmHour": "虚拟机 / 小时"
+    },
+    "inherit": "默认价格",
+    "notPriced": "未定价",
+    "gridTitle": "价格表",
+    "gridSubtitle": "用于计价使用历史的价格。修改会立即应用于所有报告和导出，包括过去的月份。",
+    "saved": "价格表已保存。",
+    "currency": "货币",
+    "providerName": "开票方名称",
+    "providerNameHelp": "展示或收取成本的一方，写入每一条导出记录。",
+    "gridRates": "默认价格",
+    "ratesHelp": "价格为空时该资源不计价。一个月按 730 小时计算。",
+    "storageRates": "按存储的磁盘价格",
+    "storage": "存储",
+    "addStorageRate": "添加存储价格",
+    "storageRatesHelp": "只有受 vDC 存储策略管理的存储才会单独计量并可设置自己的价格。其余磁盘使用默认价格。",
+    "vdcRates": "vDC 价格",
+    "addVdcRate": "添加 vDC 价格",
+    "vdcRatesHelp": "为某个 vDC 协商的价格：留空则使用默认价格。按存储计价的磁盘保持其存储的价格。"
   },
   "hostDrain": {
     "titleSelection": "迁移所选项 ({count})",
@@ -14270,7 +14494,18 @@
       "applyingInline": "正在应用：{list}",
       "applyingNoCount": "正在应用更改",
       "clusterAdded": "将添加集群 {name}",
-      "clustersAdded": "{count, plural, other {将添加 # 个集群}}"
+      "clustersAdded": "{count, plural, other {将添加 # 个集群}}",
+      "rules": {
+        "added": "{count, plural, other {新增 # 条分配规则}}",
+        "changed": "{count, plural, other {修改 # 条分配规则}}",
+        "removed": "{count, plural, other {删除 # 条分配规则}}",
+        "moved": "{count, plural, other {移动 # 条分配规则}}"
+      },
+      "groups": {
+        "added": "{count, plural, other {新增 # 个分组}}",
+        "changed": "{count, plural, other {修改 # 个分组}}",
+        "removed": "{count, plural, other {删除 # 个分组}}"
+      }
     },
     "firstRun": {
       "title": "设置微分段",
@@ -14409,7 +14644,13 @@
             "enforce": "只有策略中的流可以离开该区域"
           }
         },
-        "gatewayTip": "网关 {ip}"
+        "gatewayTip": "网关 {ip}",
+        "memberByRule": "按规则",
+        "memberByRuleN": "按规则 {position}",
+        "memberByRuleHint": "由分配规则放入此区域。",
+        "memberExcluded": "已从规则中排除",
+        "memberExcludedHint": "已排队：下次应用时该客户机将离开分配规则。",
+        "excludeMember": "从规则中排除"
       },
       "flow": {
         "learned": "已学习",
@@ -14501,6 +14742,10 @@
         "dstKind": "目标类型",
         "kindZone": "区域",
         "kindCidr": "CIDR",
+        "kindGroup": "分组",
+        "srcGroup": "源分组",
+        "dstGroup": "目标分组",
+        "noGroups": "还没有分组：请在分组部分创建",
         "srcZone": "源区域",
         "dstZone": "目标区域",
         "srcCidr": "源 CIDR",
@@ -14525,6 +14770,7 @@
         "cidrInvalid": "CIDR 无效，例如 10.0.0.0/24",
         "cidrHostBits": "CIDR 无效：设置了主机位，请使用 {masked}",
         "cidrBoth": "流量规则不能两侧都是 CIDR。",
+        "groupInvalid": "该分组已不存在，请选择其他分组",
         "protoInvalid": "协议无效",
         "portInvalid": "端口无效。请使用 80、80,443 或 8000:8100（1 到 65535）。",
         "portNotAllowed": "此协议不允许指定端口。",
@@ -14536,6 +14782,7 @@
         "exceptionTitle": "删除此例外？",
         "zoneBody": "该区域将从草稿中移除。在应用之前，Proxmox 上不会有任何变化。",
         "zoneBodyExceptions": "该区域及其 {count} 个例外将从草稿中移除。在应用之前，Proxmox 上不会有任何变化。",
+        "zoneBodyRules": "其 {count, plural, other {# 条}}分配规则也会一并移除。",
         "flowBody": "该流量规则将从草稿中移除。在应用之前，Proxmox 上不会有任何变化。",
         "exceptionBody": "该例外将从草稿中移除。在应用之前，Proxmox 上不会有任何变化。",
         "confirm": "删除"
@@ -14603,7 +14850,13 @@
         "partialSome": "仅在部分集群上保存；其余集群未保存：{error}",
         "willRemove": "将被移除",
         "willRemoveHint": "已取消勾选：下次应用时从该区域移出。重新勾选可保留。",
-        "confirmChanges": "保存：分配 {add, number} 个，移除 {remove, number} 个"
+        "confirmChanges": "保存：分配 {add, number} 个，移除 {remove, number} 个",
+        "byRule": "按规则",
+        "byRuleHint": "由分配规则放入此区域。取消勾选会将该客户机从规则中排除。",
+        "pendingExclusion": "已从规则中排除",
+        "exclusionHint": "已排队：下次应用时该客户机将离开规则。再次选中可保留在规则下。",
+        "willExclude": "将从规则中排除",
+        "willExcludeHint": "已取消勾选：下次应用时将从分配规则中排除。再次勾选可保留。"
       },
       "preflightButton": "预检",
       "state": {
@@ -14638,9 +14891,9 @@
         "stateColumn": "状态",
         "actions": "操作",
         "outside": "区域之外",
+        "groups": "分组",
         "addFlowInto": "新建流向 {zone} 的流量规则",
         "addFlowShort": "流量规则",
-        "filter": "按区域或服务筛选",
         "noMatch": "没有与筛选条件匹配的流量规则。",
         "groupCount": "{count, plural, other {# 条流量规则}}",
         "state": {
@@ -14729,7 +14982,19 @@
       "guestsUnread": "无法读取 {clusters} 的客户机：它们未列出。",
       "guestsUnreadSome": "无法读取部分集群的客户机：它们未列出。",
       "guestsUncounted": "无法读取 {clusters} 的客户机：未计入其中。",
-      "guestsUncountedSome": "无法读取部分集群的客户机：未计入其中。"
+      "guestsUncountedSome": "无法读取部分集群的客户机：未计入其中。",
+      "sections": {
+        "label": "策略分区",
+        "zones": "区域",
+        "rules": "分配规则",
+        "groups": "分组",
+        "flows": "流量规则",
+        "changed": "尚未应用的更改",
+        "search": "搜索",
+        "searchLabel": "搜索区域、规则、分组和流量规则",
+        "clearSearch": "清除搜索"
+      },
+      "zonesNoMatch": "没有与搜索匹配的区域。"
     },
     "plan": {
       "title": "微分段计划",
@@ -14809,7 +15074,8 @@
       },
       "firewallOffBlock": "无法应用：{names} 的集群防火墙已关闭。",
       "firewallOffRefused": "未应用任何内容：{names} 的集群防火墙已关闭，那里不会过滤任何流量。请在 Proxmox 中开启后重新规划。",
-      "firewallOffRefusedAny": "未应用任何内容：策略中某个集群的防火墙已关闭，那里不会过滤任何流量。请在 Proxmox 中开启后重新规划。"
+      "firewallOffRefusedAny": "未应用任何内容：策略中某个集群的防火墙已关闭，那里不会过滤任何流量。请在 Proxmox 中开启后重新规划。",
+      "deferred": "{count, plural, other {# 台客户机正在等待其操作系统类型或地址，将在下一轮放置：{names}}}"
     },
     "drifts": {
       "asOf": "截至最近一次完整运行，{time}",
@@ -14967,6 +15233,10 @@
         "unzoned_same_network": {
           "title": "位于受过滤网络上的区域外客户机",
           "detail": "{name} 不属于任何区域，并与 {zones} 共用 {networks}：它未被过滤。"
+        },
+        "self_rule_skipped": {
+          "title": "ProxCenter 的虚拟机匹配某条分配规则",
+          "detail": "{name} 是 ProxCenter 自身的虚拟机，并匹配某条分配规则：它不会被放入任何区域。"
         }
       },
       "chip": {
@@ -14995,7 +15265,8 @@
         "ipfilter_no_address": "无可过滤地址",
         "ipfilter_address_held": "地址被保留",
         "ipfilter_manual": "手动列表",
-        "unzoned_same_network": "未过滤的邻居"
+        "unzoned_same_network": "未过滤的邻居",
+        "self_rule_skipped": "ProxCenter 虚拟机"
       },
       "zoneFilter": "仅区域 {name}",
       "zoneFilterClear": "显示所有区域",
@@ -15025,7 +15296,8 @@
         "ipfilter_no_address": "因缺少地址而未过滤的成员 ({count, number})",
         "ipfilter_address_held": "被 IP 过滤保留的地址 ({count, number})",
         "ipfilter_manual": "手动创建的 IP 过滤列表 ({count, number})",
-        "unzoned_same_network": "位于阻断区域网络上的区域外客户机 ({count, number})"
+        "unzoned_same_network": "位于阻断区域网络上的区域外客户机 ({count, number})",
+        "self_rule_skipped": "匹配分配规则的 ProxCenter 虚拟机 ({count, number})"
       },
       "noneZone": "无",
       "select": "选择 {name}",
@@ -15057,7 +15329,8 @@
         "refused": "某个已开启自身防火墙的节点不允许 Web 界面（8006）和 SSH（22）进入，因此集群防火墙保持关闭。请在该节点的防火墙中放行，或将其关闭，然后重试。",
         "refusedTraffic": "保持关闭：节点防火墙会切断节点间流量。"
       },
-      "fixAllow": "允许此地址"
+      "fixAllow": "允许此地址",
+      "fixRules": "打开分配规则"
     },
     "observation": {
       "sampling": "Proxmox 默认每条链每秒最多记录一行日志，因此繁忙的流量可能被少计。",
@@ -15334,7 +15607,9 @@
         "newIncoming": "新建入站流量规则",
         "newOutgoing": "新建出站流量规则",
         "egressBlock": "阻断出站",
-        "egressReopen": "重新开放出站"
+        "egressReopen": "重新开放出站",
+        "excludeMember": "从规则中排除",
+        "keepInRules": "保留在规则下"
       },
       "edgePanel": {
         "detailsTitle": "流量详情",
@@ -15346,6 +15621,7 @@
       },
       "partial": "部分显示：仅绘制前 {count, number} 条待处理流量。",
       "hiddenClusters": "{count, plural, other {不显示您权限范围外 # 个集群的客户机。}}",
+      "hiddenGroupFlows": "{count, plural, other {有 # 条分组流量规则未显示}}",
       "filters": {
         "title": "流量："
       },
@@ -15717,6 +15993,9 @@
         "notify_paused": "引擎已暂停",
         "notify_unprotected": "未受保护的客户机",
         "notify_blocked": "被阻止的流量",
+        "notify_zone_entered": "自动进入阻断区域",
+        "notify_zone_left": "未经点击离开区域",
+        "notify_group_joined": "进入开放访问的组",
         "ip_filter": "区域成员的 IP 过滤"
       },
       "hints": {
@@ -16323,6 +16602,192 @@
         "unzoned": "{count, plural, other {# 个不属于任何区域的客户机与处于阻断的区域共用网络：它们未被过滤。}}",
         "seeDrifts": "查看偏差"
       }
+    },
+    "rules": {
+      "title": "分配规则",
+      "add": "添加规则",
+      "empty": "尚无分配规则。",
+      "count": "{count, plural, other {# 台客户机}}",
+      "countHint": "此规则放入其区域的客户机（以上次应用为准）",
+      "countUnknown": "编排器读取清单后才会统计客户机数量",
+      "ruleLabel": "规则 {position}",
+      "moveUp": "上移规则",
+      "moveDown": "下移规则",
+      "edit": "编辑规则",
+      "delete": "删除规则",
+      "showDetails": "显示规则 {position} 的详情",
+      "hideDetails": "隐藏规则 {position} 的详情",
+      "detailZone": "区域",
+      "detailPosition": "位置",
+      "detailComment": "备注",
+      "detailCriteria": "条件",
+      "noComment": "无备注",
+      "deletedZone": "已删除的区域",
+      "moveFailed": "无法移动该规则。",
+      "deleteDialog": {
+        "title": "删除规则 {position}？",
+        "body": "它放入该区域的客户机将在下次应用时恢复为各自的区域标签，或不属于任何区域。",
+        "confirm": "删除"
+      },
+      "dialog": {
+        "titleNew": "新建分配规则",
+        "titleEdit": "编辑分配规则",
+        "zone": "区域",
+        "criteria": "条件",
+        "comment": "备注",
+        "commentPlaceholder": "可选",
+        "save": "保存",
+        "close": "关闭",
+        "noZones": "请先创建区域。"
+      },
+      "preview": {
+        "loading": "正在计算预览...",
+        "result": "{matches, plural, other {# 台客户机匹配}}，{moves, plural, other {# 台更换区域}}",
+        "deferred": "{count, plural, other {# 台客户机暂时无法判断（地址或操作系统未知）}}",
+        "selfUnknown": "ProxCenter 自身的地址未知：请确认没有规则匹配 ProxCenter 虚拟机",
+        "notComputed": "编排器读取清单后即可使用预览。",
+        "failed": "无法计算预览。",
+        "incomplete": "请补全条件以查看预览。",
+        "warning": "{count, number} 台客户机将进入处于阻断状态的区域 {zone}：从下次应用起过滤其流量。",
+        "partial": "{total} 个集群中只有 {answered} 个作出响应,统计数据不完整",
+        "from": "来自 {zone}",
+        "fromNone": "之前不在任何区域",
+        "to": "移至 {zone}",
+        "toNone": "移出所有区域",
+        "leaving": "{count, plural, other {# 个虚拟机离开该区域}}",
+        "none": "没有符合这些条件的虚拟机。"
+      },
+      "editor": {
+        "addCriterion": "添加条件",
+        "removeCriterion": "移除条件 {n}",
+        "field": "条件 {n} 的字段",
+        "op": "条件 {n} 的运算符",
+        "value": "条件 {n} 的值",
+        "valuePlaceholder": "值"
+      },
+      "field": {
+        "name": "名称",
+        "tag": "标签",
+        "pool": "资源池",
+        "node": "节点",
+        "type": "类型",
+        "os": "操作系统"
+      },
+      "op": {
+        "equals": "等于",
+        "starts_with": "开头为",
+        "contains": "包含",
+        "regex": "匹配（正则）"
+      },
+      "osFamily": {
+        "windows": "Windows",
+        "linux": "Linux",
+        "other": "其他"
+      },
+      "typeValue": {
+        "qemu": "虚拟机",
+        "lxc": "容器"
+      },
+      "summary": {
+        "criterion": "{field} {op} {value}",
+        "and": "并且",
+        "field": {
+          "name": "名称",
+          "tag": "标签",
+          "pool": "资源池",
+          "node": "节点",
+          "type": "类型",
+          "os": "操作系统"
+        },
+        "op": {
+          "equals": "=",
+          "starts_with": "开头为",
+          "contains": "包含",
+          "regex": "匹配"
+        }
+      },
+      "errors": {
+        "valueRequired": "请输入值。",
+        "valueTooLong": "最多 128 个字符。",
+        "regexInvalid": "此正则表达式无效。",
+        "tagPrefix": "以 {prefix} 开头的标签保留给区域使用。",
+        "tooMany": "最多 8 个条件。",
+        "none": "请至少添加一个条件。"
+      },
+      "noMatch": "没有与搜索匹配的规则。"
+    },
+    "groups": {
+      "title": "分组",
+      "add": "添加分组",
+      "empty": "还没有分组。",
+      "count": "{count, plural, other {# 个成员}}",
+      "countHint": "分组中位于活动区域的访客（以上次应用为准）",
+      "countUnknown": "编排器读取清单后才会统计成员",
+      "rowLabel": "分组 {name}",
+      "edit": "编辑分组",
+      "delete": "删除分组",
+      "showDetails": "显示分组 {name} 的详情",
+      "hideDetails": "隐藏分组 {name} 的详情",
+      "detailName": "名称",
+      "detailLabel": "标签",
+      "detailRules": "规则",
+      "detailGuests": "访客",
+      "noLabel": "无标签",
+      "noRules": "无规则",
+      "noGuests": "未手动选择访客",
+      "or": "或",
+      "guestsCount": "{count, plural, other {已选 # 个访客}}",
+      "deleteDialog": {
+        "title": "删除分组 {name}?",
+        "body": "下次应用时,该分组会从 Proxmox 中消失。引用它的流量规则必须先移除。",
+        "confirm": "删除",
+        "inUse": "该分组被 {count, plural, other {# 条流量规则}}使用。请先移除这些流量规则。"
+      },
+      "dialog": {
+        "titleNew": "新建分组",
+        "titleEdit": "编辑分组",
+        "name": "名称",
+        "nameTip": "1 到 14 个字符:以小写字母开头,后接小写字母、数字或连字符。创建后不能更改。",
+        "nameInvalid": "仅限小写字母、数字和连字符,以字母开头,最多 14 个字符。",
+        "nameTaken": "已有同名分组。",
+        "label": "标签",
+        "labelPlaceholder": "可选",
+        "color": "颜色",
+        "rule": "规则 {n}",
+        "ruleTip": "访客匹配至少一条规则即属于该分组。一条规则的所有条件都必须匹配。",
+        "removeRule": "移除规则 {n}",
+        "addRule": "添加规则",
+        "rules": "规则",
+        "guests": "访客",
+        "guestsTip": "手动添加的访客,不受规则影响。",
+        "guestsPlaceholder": "选择访客",
+        "guestsLoading": "正在加载访客...",
+        "guestsFailed": "无法读取访客。",
+        "guestsNone": "无访客",
+        "guestsMore": "另外 {count} 个",
+        "needOne": "请至少添加一条规则或一个访客。",
+        "tooManyRules": "最多 {max} 条规则。",
+        "tooManyGuests": "最多选择 {max} 个访客。",
+        "save": "保存",
+        "close": "关闭"
+      },
+      "preview": {
+        "incomplete": "请完成规则以查看预览。",
+        "loading": "正在计算预览...",
+        "failed": "无法计算预览。",
+        "notComputed": "编排器读取清单后即可使用预览。",
+        "members": "{count, plural, other {# 个成员}}",
+        "noMembers": "暂时没有访客是成员。",
+        "outside": "{count, plural, other {# 个访客匹配,但不在任何活动区域}}",
+        "noOutside": "所有匹配的访客都在活动区域中。",
+        "outsideHint": "这些访客被放入观察或阻止中的区域后,会加入该分组。",
+        "more": "{count, plural, other {还有 # 个访客}}",
+        "unknown": "{count, plural, other {# 个访客匹配,但其集群尚未读取}}",
+        "partial": "{total} 个集群中只有 {answered} 个作出响应,统计数据不完整"
+      },
+      "flowsCount": "{count, plural, other {# 条流量规则}}",
+      "showFlows": "查看 {name} 的流量规则",
+      "noMatch": "没有与搜索匹配的分组。"
     }
   },
   "bulkPower": {

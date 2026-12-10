@@ -162,6 +162,21 @@
         "changes": "Change tracking",
         "availability": "Availability history"
       }
+    },
+    "supportBundle": {
+      "title": "Support bundle",
+      "description": "Run on the ProxCenter host: collects logs and state, masks every secret and encrypts the archive for ProxCenter support. Send the .p7m file to support@proxcenter.io.",
+      "descriptionHa": "Run on each node: collects logs and state, masks every secret and encrypts the archive for ProxCenter support. Send the .p7m files to support@proxcenter.io.",
+      "logs": "Logs",
+      "range": {
+        "24h": "Last 24 hours",
+        "72h": "Last 72 hours",
+        "7d": "Last 7 days"
+      },
+      "anonymize": "Anonymize addresses and names",
+      "command": "Command",
+      "copy": "Copy the command",
+      "copied": "Copied"
     }
   },
   "common": {
@@ -2600,7 +2615,8 @@
         "pbs_datastore_offline": "Datastore {datastore} is offline for maintenance and is left as it is."
       }
     },
-    "pbsUpdatesUpgradeSshHint": "Enable SSH on this connection (Settings > Connections) to install the updates from ProxCenter."
+    "pbsUpdatesUpgradeSshHint": "Enable SSH on this connection (Settings > Connections) to install the updates from ProxCenter.",
+    "storageSnippetsHint": "Snippets cannot be sent through the Proxmox API: place the file in the snippets folder of this storage on the node (for local: /var/lib/vz/snippets)."
   },
   "inventoryPage": {
     "newTag": "New tag...",
@@ -3087,7 +3103,11 @@
       "testConsole": "Console",
       "testStop": "Stop test",
       "testBlocksCutover": "Stop the running test before the cutover",
-      "testRowLabel": "Test"
+      "testRowLabel": "Test",
+      "nodeDownloadsToggle": "Node without direct Internet access?",
+      "nodeDownloadsBody": "Declare its proxy in Proxmox, Datacenter > Options > HTTP proxy: the preparation then downloads through it, as apt does. Or fetch these files on another machine and copy them onto the node as shown, then try again.",
+      "nodeDownloadsCopy": "Copy",
+      "nodeDownloadsCopied": "Copied"
     },
     "extDashboard": {
       "hosts": "Hosts",
@@ -3662,6 +3682,7 @@
       "addRefused": {
         "pool": "Backs up pool {pool}: the guest joins it through the pool",
         "other_node": "Only runs on node {node}, not the guest's node",
+        "other_node_vdc": "Only runs on one host, not the one this guest runs on",
         "already": "Already selects this guest",
         "no_selection": "Selects no guest"
       }
@@ -3963,7 +3984,13 @@
           "sun": "Sunday"
         }
       }
-    }
+    },
+    "deleteBackupTitle": "Delete backup",
+    "deleteBackupLocation": "Location",
+    "deleteBackupWarning": "The backup is permanently deleted. This cannot be undone.",
+    "deleteBackupAction": "Delete backup",
+    "deleteBackupProtected": "Protected backup: remove the protection before deleting it.",
+    "deleteBackupPending": "Deletion started: Proxmox is still running it. Refresh in a moment."
   },
   "backup": {
     "notifAuto": "Auto",
@@ -5247,7 +5274,8 @@
       "syslog_forwarding": "Syslog / SIEM forwarding",
       "platform_status": "Platform status",
       "backup_restore_drills": "Backup restore drills",
-      "gpu_management": "GPU management"
+      "gpu_management": "GPU management",
+      "showback": "vDC showback"
     },
     "categoryLabels": {
       "infrastructure": "Infrastructure",
@@ -7308,6 +7336,10 @@
       "checks": {
         "target_vmids": "Target VMID availability",
         "target_qemu": "Target qemu-server version",
+        "target_pve_container": "Target pve-container version",
+        "container_idmap": "Container ID mapping",
+        "container_raw_mount": "Container raw mount entries",
+        "unreplicable_container": "Replicable containers",
         "source_health": "Source storage health",
         "target_health": "Target storage health",
         "target_space": "Target pool capacity",
@@ -7338,7 +7370,7 @@
       "totalSnaps": "Total snapshots",
       "orphans": "Orphans",
       "clusters": "Clusters",
-      "searchPlaceholder": "Search cluster, pool, image, snap, VMID, VM name…",
+      "searchPlaceholder": "Search cluster, pool, image, snap, VMID, guest name…",
       "allClusters": "All clusters",
       "allStatuses": "All statuses",
       "activeJobs": "Active jobs",
@@ -7349,7 +7381,7 @@
       "cluster": "Cluster",
       "pool": "Pool",
       "image": "Image",
-      "vm": "VM",
+      "vm": "Guest",
       "snapshot": "Snapshot",
       "age": "Age",
       "imageSize": "Image size",
@@ -7385,7 +7417,7 @@
       "suspended": "Suspended (test in progress)",
       "replicaStarted": "Skipped: its replica is started on the DR site",
       "pending": "Pending",
-      "noMatch": "No matching VMs",
+      "noMatch": "No matching guests",
       "partial": "Partially synced",
       "failedOver": "Failed over",
       "skipped": "Skipped (guest busy)",
@@ -7407,12 +7439,12 @@
       "primary": "Primary",
       "disasterRecovery": "DR",
       "nodes": "nodes",
-      "vms": "VMs",
+      "vms": "Guests",
       "connected": "Connected",
       "degraded": "Degraded",
       "noConnection": "No connection",
-      "protectedVms": "Protected VMs",
-      "unprotectedVms": "Unprotected VMs",
+      "protectedVms": "Protected guests",
+      "unprotectedVms": "Unprotected guests",
       "avgRpo": "Avg RPO",
       "lastSync": "Last Sync",
       "concurrentJobs": "Concurrent",
@@ -7451,12 +7483,13 @@
       "nextSync": "Next sync",
       "retryBadge": "retry {count}/{max} in {in}",
       "retryTooltip": "Auto-retry attempt {count}/{max} scheduled at {at}",
-      "perVmTitle": "Per-VM status",
-      "perVmEmpty": "No per-VM status yet. Status is recorded starting at the next sync.",
+      "perVmTitle": "Per-guest status",
+      "perVmEmpty": "No per-guest status yet. Status is recorded starting at the next sync.",
+      "unnamedJob": "Replication job",
       "bandwidthHistory": "Bandwidth history",
       "bandwidthHistoryEmpty": "No samples yet. The chart fills as the job syncs.",
       "deleteConfirmTitle": "Delete replication job",
-      "deleteConfirmDesc": "This will remove the replication job and its local history. VMs and their disks are not touched.",
+      "deleteConfirmDesc": "This will remove the replication job and its local history. Guests and their disks are not touched.",
       "deleteOrphansNote": "Mirror snapshots may remain on the storage. Review orphaned snapshots in the Snapshots tab.",
       "source": "Source",
       "target": "Target",
@@ -7466,15 +7499,15 @@
       "throughput": "Throughput",
       "bandwidth": "Bandwidth",
       "actions": "Actions",
-      "deleteJobInUse": "This job protects VMs of the recovery plan {plans}. Remove them from the plan, or delete the plan, before deleting the job.",
+      "deleteJobInUse": "This job protects guests of the recovery plan {plans}. Remove them from the plan, or delete the plan, before deleting the job.",
       "deleteJobRunning": "A synchronization of this job is in progress. Retry once it completes.",
       "syncNow": "Sync Now",
       "resume": "Resume",
       "pause": "Pause",
       "recentLogs": "Recent Logs",
-      "searchPlaceholder": "Search VMs...",
+      "searchPlaceholder": "Search guests...",
       "noJobs": "No replication jobs configured",
-      "noJobsDesc": "Create a job to replicate VMs between sites using Ceph RBD or ZFS.",
+      "noJobsDesc": "Create a job to replicate guests between sites using Ceph RBD or ZFS.",
       "noJobFound": "No job found",
       "noJobFoundDesc": "Modify your filters or create a new replication job.",
       "selectJob": "Select a job to view details.",
@@ -7493,11 +7526,12 @@
     "plans": {
       "planName": "Plan",
       "sourceDestination": "Source / Destination",
+      "guests": "Guests",
       "lastTest": "Last test",
       "neverTested": "Never tested",
       "testOverdue": "Test overdue (>30d)",
       "noPlans": "No recovery plans",
-      "noPlansDesc": "Create a recovery plan to define failover procedures for your protected VMs.",
+      "noPlansDesc": "Create a recovery plan to define failover procedures for your protected guests.",
       "selectPlan": "Select a plan to view details.",
       "tierCritical": "Critical",
       "tierImportant": "Important",
@@ -7529,13 +7563,17 @@
       "title": "Create Replication Job",
       "name": "Job Name",
       "namePlaceholder": "e.g. Production DB Replication",
-      "nameHelp": "Optional. Displayed as a header above the VM list",
+      "nameHelp": "Optional. Displayed as a header above the guest list",
       "sourceCluster": "Source Cluster",
-      "selectVMs": "Select VMs",
-      "searchVMs": "Search VMs...",
-      "noVMs": "No VMs available",
-      "noTags": "No tags found on source VMs",
-      "selectedCount": "{count} VM(s) selected",
+      "selectVMs": "Select guests",
+      "guestsToggle": "Guests",
+      "tagsToggle": "Tags",
+      "searchVMs": "Search guests...",
+      "noVMs": "No guests available",
+      "noTags": "No tags found on source guests",
+      "tagGuestCount": "{count, plural, one {# guest} other {# guests}}",
+      "tagsSelectedSummary": "{tags} tag(s) selected, {count} guests currently matching",
+      "selectedCount": "{count} guest(s) selected",
       "targetCluster": "Target Cluster",
       "targetPool": "Target Pool",
       "selectCluster": "Select a cluster",
@@ -7552,7 +7590,7 @@
       "rateLimit": "Rate Limit",
       "rateLimitHelp": "0 = unlimited",
       "onlineMode": "Online Mode",
-      "onlineModeDesc": "Replicate while VM is running (may impact performance)",
+      "onlineModeDesc": "Replicate while guest is running (may impact performance)",
       "create": "Create Job",
       "sshCheckTitle": "SSH Connectivity",
       "sshChecking": "Checking direct SSH connectivity between clusters...",
@@ -7567,9 +7605,9 @@
       "retentionTarget": "Keep on target (DR)",
       "retentionTargetHelp": "More snapshots on the DR side means more restore points, at the cost of storage capacity.",
       "vmidPrefix": "VMID Prefix",
-      "vmidPrefixHelp": "Prefix added to VM IDs on the target cluster (e.g. prefix 9 + VM 100 = 9100). Leave empty or 0 to keep the same VMID.",
+      "vmidPrefixHelp": "Prefix added to guest IDs on the target cluster (e.g. prefix 9 + guest 100 = 9100). Leave empty or 0 to keep the same VMID.",
       "replicaName": "Replica name",
-      "replicaNameHelp": "Prefix and suffix added to the replicated VM's own name on the target cluster, so a DR replica is never mistaken for production. Leave empty to keep the source name. Letters, digits and hyphens only.",
+      "replicaNameHelp": "Prefix and suffix added to the replicated guest's own name on the target cluster, so a DR replica is never mistaken for production. Leave empty to keep the source name. Letters, digits and hyphens only.",
       "replicaNamePrefix": "Prefix",
       "replicaNameSuffix": "Suffix",
       "replicaNameError": {
@@ -7587,11 +7625,12 @@
       "targetStorage": "Target storage",
       "selectStorage": "Select storage and node",
       "targetNode": "Target node",
-      "zfsNodeHint": "ZFS is local to a node: replicas live on this node and DR VMs start there.",
-      "vmMixedStorage": "This VM has disks outside ZFS and cannot be replicated with ZFS.",
+      "zfsNodeHint": "ZFS is local to a node: replicas live on this node and DR guests start there.",
+      "vmMixedStorage": "This guest has disks outside ZFS and cannot be replicated with ZFS.",
       "vmMixedStorageWarn": "Only Ceph RBD disks will be replicated; other disks are skipped.",
       "vmAlreadyReplicated": "Already replicated by {job}",
-      "vmUnsupportedDisk": "This VM has an unsupported disk reference, such as a passthrough disk.",
+      "vmUnsupportedDisk": "This guest has a disk that cannot be replicated, such as a passthrough disk or a container volume outside the replicated storage.",
+      "ctUnsupportedMount": "This container has a bind or device mount point and cannot be replicated.",
       "sshChecks": "SSH connections between nodes",
       "createFailed": "The replication job could not be created: {error}"
     },
@@ -7662,7 +7701,8 @@
       "blocked": {
         "noDisk": "no {engine} disk",
         "unsupported": "unsupported disk",
-        "mixed": "disks outside {engine}"
+        "mixed": "disks outside {engine}",
+        "mount": "bind or device mount"
       }
     },
     "createPlan": {
@@ -7670,26 +7710,26 @@
       "editTitle": "Edit recovery plan",
       "name": "Plan Name",
       "description": "Description",
-      "selectReplicatedVMs": "Select Replicated VMs",
-      "noReplicatedVMs": "No replicated VMs found. Create a replication job first.",
+      "selectReplicatedVMs": "Select Replicated Guests",
+      "noReplicatedVMs": "No replicated guests found. Create a replication job first.",
       "assignVMs": "Boot Order & Tiers",
       "create": "Create Plan",
       "vmInOtherPlans": "Also in plan: {plans}"
     },
     "failover": {
       "testTitle": "Test Failover",
-      "testDescription": "This will perform a non-destructive test failover. VMs will be started on the DR site without affecting the primary site.",
+      "testDescription": "This will perform a non-destructive test failover. Guests will be started on the DR site without affecting the primary site.",
       "failoverTitle": "Execute Failover",
-      "failoverDescription": "WARNING: This will failover all VMs in this plan to the DR site. The primary site VMs will be stopped.",
+      "failoverDescription": "WARNING: This will failover all guests in this plan to the DR site. The primary site guests will be stopped.",
       "failbackTitle": "Execute Failback",
-      "failbackDescription": "WARNING: This will failback all VMs to the primary site. DR site VMs will be stopped and data will be synchronized.",
+      "failbackDescription": "WARNING: This will failback all guests to the primary site. DR site guests will be stopped and data will be synchronized.",
       "typeToConfirm": "Type \"{name}\" to confirm this operation:",
       "inProgress": "Operation in progress...",
       "networkIsolated": "Network Isolated",
       "networkIsolation": "Network isolation",
-      "networkIsolationHelp": "DR VMs boot with every network interface shut down. Turn it off to test with the interfaces connected to the mapped target bridges.",
+      "networkIsolationHelp": "DR guests boot with every network interface shut down. Turn it off to test with the interfaces connected to the mapped target bridges.",
       "networkConnected": "Network connected",
-      "networkConnectedWarning": "The DR VMs will boot with their production addresses on the mapped target bridges. Only run this where the DR site is not bridged to production, otherwise addresses will collide.",
+      "networkConnectedWarning": "The DR guests will boot with their production addresses on the mapped target bridges. Only run this where the DR site is not bridged to production, otherwise addresses will collide.",
       "screenshotDelayLabel": "Boot screenshot delay",
       "screenshotDelayHelp": "Wait time before each console is captured, so a slow guest reaches its login screen. Default {seconds} s.",
       "screenshotDelayInvalid": "Enter a whole number of seconds, between {min} and {max}.",
@@ -7706,26 +7746,26 @@
       "stopped": "stopped",
       "disksRolledBack": "RBD disk(s) rolled back",
       "jobsResumed": "replication job(s) resumed",
-      "testActiveBanner": "A test failover started {date} is awaiting cleanup. Test VMs may still be running on the DR site.",
+      "testActiveBanner": "A test failover started {date} is awaiting cleanup. Test guests may still be running on the DR site.",
       "testConflict": "A test failover is already active for this plan. Clean it up first.",
       "restorePoint": "Restore point",
       "restorePointLatest": "Latest (default)",
       "restorePointChoose": "Choose the restore point",
-      "restorePointsHelp": "Each VM will boot from the selected replicated snapshot.",
+      "restorePointsHelp": "Each guest will boot from the selected replicated snapshot.",
       "restorePointsNone": "No restore points",
       "restorePointsLoadFailed": "Restore points could not be loaded, the latest replicated state will be used.",
-      "restorePointRebaseWarning": "Failing over to an older restore point permanently deletes the newer DR snapshots of that VM.",
+      "restorePointRebaseWarning": "Failing over to an older restore point permanently deletes the newer DR snapshots of that guest.",
       "step": {
-        "fencing": "Stopping the source VM",
+        "fencing": "Stopping the source guest",
         "restoring": "Rolling back to the selected restore point",
         "starting": "Starting on the DR site",
-        "fencing_dr": "Stopping the DR VM",
+        "fencing_dr": "Stopping the DR guest",
         "final_sync": "Applying the final delta",
         "starting_source": "Starting on the source site",
         "reprotect": "Re-protecting"
       },
       "completeTitle": "Failover complete",
-      "completeVMs": "VM(s) now running on the DR site",
+      "completeVMs": "Guest(s) now running on the DR site",
       "completeLocked": "Replication is locked and the plan is failed over — failback will bring it home.",
       "clonesDestroyed": "Clones destroyed, configuration restored",
       "testActiveConflict": "A test failover is active. Run cleanup before starting this operation.",
@@ -7735,16 +7775,16 @@
       "phase1Title": "Reverse replication in progress",
       "colLastSync": "Last reverse sync",
       "colTransferred": "Transferred",
-      "phase1Help": "Reverse replication is running while the DR VMs stay online. Trigger the cutover when the last sync is fresh enough.",
+      "phase1Help": "Reverse replication is running while the DR guests stay online. Trigger the cutover when the last sync is fresh enough.",
       "neverSynced": "No reverse sync yet",
       "passFailed": "Last pass failed, retrying automatically",
-      "cutoverNotReady": "Waiting for the first reverse sync of every VM",
+      "cutoverNotReady": "Waiting for the first reverse sync of every guest",
       "cutover": "Cutover",
-      "cutoverConfirm": "Stop the DR VMs, apply the final delta and start the source VMs?",
+      "cutoverConfirm": "Stop the DR guests, apply the final delta and start the source guests?",
       "cancelFailback": "Cancel failback",
-      "cancelConfirm": "Stop reverse replication and return the plan to failed over? Nothing is changed on the VMs.",
+      "cancelConfirm": "Stop reverse replication and return the plan to failed over? Nothing is changed on the guests.",
       "completeTitle": "Failback complete",
-      "completeReprotected": "Source VMs are running and replication protects them again in the original direction.",
+      "completeReprotected": "Source guests are running and replication protects them again in the original direction.",
       "pass": {
         "aligning": "Aligning the source VM on the last snapshot both sites share",
         "transferring": "Sending disk {disk} of {disks}",
@@ -7755,19 +7795,21 @@
     "screenshots": {
       "view": "View boot screenshot",
       "capturedAt": "Captured at",
-      "stepBoot": "Starting VMs",
+      "stepBoot": "Starting guests",
       "stepStabilize": "Letting guests settle",
       "stepCapture": "Capturing boot screenshots"
     },
     "emergencyDR": {
       "title": "Emergency DR",
-      "noVMs": "No DR-ready VMs",
+      "noVMs": "No DR-ready guests",
       "noVMsDesc": "Configure replication jobs to enable emergency disaster recovery.",
-      "drReadyVMs": "DR-ready VMs",
+      "drReadyVMs": "DR-ready guests",
+      "guestCount": "{count, plural, one {# guest} other {# guests}}",
+      "startingInBackground": "The guest is starting in the background. Its state will update in a moment.",
       "inPlans": "in plans",
       "standalone": "standalone",
       "replicationHealth": "Replication Health",
-      "vmName": "VM Name",
+      "vmName": "Guest Name",
       "sourceVMID": "Source VMID",
       "drVMID": "DR VMID",
       "replicaState": "Replica",
@@ -7779,12 +7821,12 @@
       "rpo": "RPO",
       "tier": "Tier",
       "actions": "Actions",
-      "startVM": "Start VM on DR site",
+      "startVM": "Start guest on DR site",
       "startVMAlreadyStarted": "The replica is already started",
-      "stopVM": "Stop VM on DR site",
+      "stopVM": "Stop guest on DR site",
       "stopVMAlreadyStopped": "The replica is already stopped",
       "emergencyFailover": "Emergency Failover",
-      "standaloneTitle": "Standalone VMs",
+      "standaloneTitle": "Standalone guests",
       "vmStarted": "{name} (VMID {vmid}) started on DR site",
       "stopVMTitle": "Stop {name} on the DR site?",
       "stopVMBody": "The DR replica (VMID {vmid}) is powered off. Its replication job stays paused unless you resume it below.",
@@ -7802,26 +7844,34 @@
       "restorePointKeepsNewer": "The replica boots from that snapshot and the newer restore points are kept: stopping it and resuming replication rolls the image forward to the newest one.",
       "startReplica": "Start the replica on the DR site (test, not a failover)",
       "stopReplica": "Stop the replica on the DR site",
-      "failoverVM": "Failover this VM",
-      "failbackVM": "Failback this VM",
-      "openGuestFailback": "Open the failback of this VM",
+      "failoverVM": "Failover this guest",
+      "failbackVM": "Failback this guest",
+      "openGuestFailback": "Open the failback of this guest",
       "guestFailingOver": "Failover in progress",
       "guestFailedOver": "Failed over: production runs on the DR site",
       "guestFailingBack": "Failing back to the source site",
-      "guestActionsLocked": "This VM is failed over: the replica is production. Use its failback.",
-      "guestBusy": "An execution is acting on this VM",
+      "guestActionsLocked": "This guest is failed over: the replica is production. Use its failback.",
+      "guestBusy": "An execution is acting on this guest",
       "planBusyForGuest": "The plan is busy: wait for its execution to finish",
       "planGuestsOver": "{over, plural, one {# of {total} guests failed over} other {# of {total} guests failed over}}",
-      "planFailbackPartial": "Brings every failed-over guest of this plan back to the source site"
+      "planFailbackPartial": "Brings every failed-over guest of this plan back to the source site",
+      "colGuest": "Plan / guest",
+      "colVmid": "VMID",
+      "replicasStarted": "{started}/{total} started",
+      "oldestSyncHint": "Oldest last sync among the plan's guests",
+      "planActions": "Plan actions",
+      "expandPlan": "Show guests",
+      "collapsePlan": "Hide guests",
+      "oldestSyncHintStandalone": "Oldest last sync among the standalone guests"
     },
     "simulation": {
       "title": "Node Failure Simulation",
-      "subtitle": "Click on nodes to simulate failure and see how VMs redistribute",
+      "subtitle": "Click on nodes to simulate failure and see how guests redistribute",
       "selectCluster": "Select a cluster",
       "hosts": "Hosts",
       "avgCpu": "Avg CPU",
       "avgMemory": "Avg Memory",
-      "vmsAssigned": "VMs",
+      "vmsAssigned": "Guests",
       "clickToFail": "Click to simulate failure",
       "clickToReactivate": "Click to reactivate",
       "failed": "FAILED",
@@ -7835,7 +7885,7 @@
       "healthScore": "Health Score",
       "before": "Before",
       "after": "After (projected)",
-      "affectedVms": "Affected VMs",
+      "affectedVms": "Affected guests",
       "vmid": "VMID",
       "vmName": "Name",
       "vcpus": "vCPUs",
@@ -7870,20 +7920,20 @@
     "discoveryLoading": "Discovering replication storage…",
     "guestDR": {
       "failoverTitle": "Failover {name} to the DR site",
-      "failoverDescription": "Production failover of one VM. Its source is stopped and its replica (VMID {vmid}) takes over on the DR site, with the newer restore points discarded. Replication of this VM stops until it fails back.",
+      "failoverDescription": "Production failover of one guest. Its source is stopped and its replica (VMID {vmid}) takes over on the DR site, with the newer restore points discarded. Replication of this guest stops until it fails back.",
       "failoverSiblings": "{count, plural, =0 {No other guest of the plan is affected.} one {The other guest of the plan keeps replicating.} other {The # other guests of the plan keep replicating.}}",
       "typeToConfirm": "Type {name} to confirm",
-      "confirmFailover": "Failover this VM",
+      "confirmFailover": "Failover this guest",
       "inProgress": "Failover in progress",
       "failoverDone": "{name} runs on the DR site as VMID {vmid}. Its replication is on hold until it fails back.",
       "failoverFailed": "The failover of {name} did not complete. Its source is stopped: use the failback to bring it home.",
-      "failoverUntouched": "The failover of {name} stopped before any change: the VM is still replicating.",
+      "failoverUntouched": "The failover of {name} stopped before any change: the guest is still replicating.",
       "failbackTitle": "Failback {name} to the source site",
-      "failbackDescription": "Reverse replication copies what {name} wrote on the DR site back to its source, while the replica stays online. Trigger the cutover once the last reverse sync is fresh enough: the replica stops, the final delta is applied and the source VM starts.",
+      "failbackDescription": "Reverse replication copies what {name} wrote on the DR site back to its source, while the replica stays online. Trigger the cutover once the last reverse sync is fresh enough: the replica stops, the final delta is applied and the source guest starts.",
       "startFailback": "Start failback",
       "cutoverInProgress": "Cutover in progress",
-      "cutoverConfirm": "Stop the replica of {name}, apply the final delta and start the source VM?",
-      "cancelConfirm": "Stop the reverse replication of {name} and leave it failed over? Nothing is changed on either VM.",
+      "cutoverConfirm": "Stop the replica of {name}, apply the final delta and start the source guest?",
+      "cancelConfirm": "Stop the reverse replication of {name} and leave it failed over? Nothing is changed on either guest.",
       "failbackDone": "{name} runs on the source site again and replication protects it in the original direction.",
       "cutoverFailed": "The cutover of {name} failed. Reverse replication continues: fix the cause and run the cutover again.",
       "flowFrom": "Runs on the DR site",
@@ -8171,6 +8221,16 @@
         "failed": "Failed"
       },
       "loadFailed": "The deployments could not be loaded: {error}"
+    },
+    "customCloudInitFile": {
+      "file": "Custom cloud-init file",
+      "slot": "Use of the file",
+      "slotVendor": "Added to the generated settings (user, SSH keys, password kept)",
+      "slotUser": "Replaces the generated settings",
+      "help": "A file an administrator placed on a storage with the Snippets content type, e.g. local:snippets/base.yaml. ProxCenter does not write it.",
+      "invalid": "Expected storage:snippets/file, e.g. local:snippets/base.yaml",
+      "missingOnNode": "This file is not on the target node: the deployment will be refused.",
+      "noneOnNode": "No snippet file on this node."
     }
   },
   "console": {
@@ -8189,6 +8249,18 @@
     "loadingConsole": "Loading console...",
     "serialConsole": "Serial console",
     "noGraphicalPreview": "No graphical preview"
+  },
+  "consoleWindows": {
+    "bar": "Open consoles",
+    "overview": "Show all consoles",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "openInTab": "Open in a new window",
+    "close": "Close",
+    "reconnect": "Disconnected, click to reconnect",
+    "closeAll": "Close all consoles",
+    "demoScreen": "Simulated console (demo mode)"
   },
   "errors": {
     "serverError": "Server error",
@@ -8574,7 +8646,6 @@
           "storage": "Target storage",
           "vmid": "VMID",
           "targetResources": "Target capacity",
-          "guestType": "Guest type",
           "sourceVm": "Source VM",
           "allClear": "Prerequisites",
           "actionFailed": "Action failed",
@@ -8585,7 +8656,10 @@
           "ssh": "SSH",
           "portability": "Portability",
           "cdrom": "CD-ROM",
-          "pool": "Pool"
+          "pool": "Pool",
+          "vdc": "vDC",
+          "backupJobs": "Backup jobs",
+          "deleteSource": "Source deletion"
         },
         "siteRecoveryShared": "Covered by replication job \"{name}\", which also covers {count} other guest(s)",
         "siteRecoveryOnly": "Covered by replication job \"{name}\"",
@@ -8593,7 +8667,6 @@
         "siteRecoveryHintShared": "The job also replicates {vmids}, so deleting it would stop replicating those guests too. After the migration, remove this guest from the job or retarget the job.",
         "siteRecoveryHintTag": "The job selects its guests by tag, so this guest silently stops matching once it leaves the cluster. After the migration, remove it from the job or retarget the job.",
         "detail": {
-          "guestType": "QEMU virtual machines only",
           "sourceVm": "Configuration could not be read",
           "haRules": "{count} rule(s), not recreated on the target",
           "checkFailed": "Could not be verified",
@@ -8622,14 +8695,16 @@
           "isoDetached": "{isos} will be ejected",
           "poolNotCarried": "leaves pool {pool}, joins none on the target",
           "vmidReusable": "{vmid} becomes free again on the source cluster, which hands out new IDs from {lower} to {last}",
-          "storageFormat": "{sourceType} disks cannot be copied offline to {targetType} ({storage})"
+          "storageFormat": "{sourceType} disks cannot be copied offline to {targetType} ({storage})",
+          "storageNoRootdir": "{storage} cannot store containers",
+          "containerInVdc": "in vDC {vdc}: only virtual machines join the vDC on the target",
+          "containerRestart": "stopped, copied ({size} GiB), then started on the target",
+          "backupJobsKept": "the source token lacks Sys.Modify: the VMID stays in backup jobs",
+          "deleteNotAllowed": "you lack {permission} on this guest: untick the source deletion"
         }
       },
       "storage": "Storage",
       "tabLabel": "Cross-Migration",
-      "source": "SOURCE",
-      "lxcNotSupported": "LXC containers are not supported",
-      "lxcNotSupportedDesc": "Cross-cluster migration currently only works with QEMU/KVM virtual machines. For LXC containers, consider using backup/restore or manual migration.",
       "haNotSupported": "HA-managed VM cannot be migrated cross-cluster",
       "haNotSupportedDesc": "This VM is managed by High Availability (HA)",
       "haInGroup": "in group \"{group}\"",
@@ -8652,9 +8727,8 @@
       "useNextFreeVmid": "Use next free ID",
       "bandwidthLimit": "Bandwidth Limit (KiB/s)",
       "bandwidthLimitHelp": "Leave empty for unlimited",
-      "deleteSourceVm": "Delete source VM after migration",
-      "deleteSourceVmDesc": "By default, the source VM is kept in a stopped state",
-      "deleteSourceRequiresSsh": "Requires SSH to be enabled on the source connection to unlock and delete the VM after migration",
+      "deleteSourceVm": "Delete the source after migration",
+      "deleteSourceVmDesc": "By default, the source is kept, stopped",
       "liveMigration": "Live Migration (Online)",
       "liveMigrationDesc": "VM will stay running during migration (minimal downtime)",
       "vmStopped": "VM is stopped - offline migration will be used",
@@ -8665,8 +8739,8 @@
       "disks": "{count} disk ({size} GiB)",
       "disksPlural": "{count} disks ({size} GiB)",
       "sshNotEnabled": "SSH not enabled on source connection",
-      "sshNotEnabledDesc": "The source VM will stay locked (lock: migrate) after migration. You will need to unlock it manually:",
-      "sshUnlockCommand": "qm unlock {vmid}",
+      "sshNotEnabledDesc": "The source stays locked (lock: migrate) after the migration, unless you delete it with the migration. To unlock it by hand:",
+      "sshUnlockCommand": "{tool} unlock {vmid}",
       "handover": {
         "label": "Without copy (shared storage)",
         "reasonSshSource": "SSH must be enabled on the source connection",
@@ -8679,7 +8753,10 @@
         "submit": "Move without copy",
         "shutdown": "Shut down",
         "startFailed": "Moved without copy, but it did not start on the target: {error}"
-      }
+      },
+      "deleteSourceByTask": "Without SSH, Proxmox deletes the source itself, then ProxCenter removes its pool, ACL, firewall and backup job entries",
+      "ctStopped": "Container is stopped: it is copied, then stays stopped",
+      "sourceDisks": "{count, plural, one {# disk} other {# disks}}, {size, number} GiB"
     },
     "confirmRemoveHardwareTitle": "Remove hardware",
     "confirmDeleteHardware": "Are you sure you want to remove hardware {id}? This cannot be undone.",
@@ -9282,6 +9359,8 @@
       "familyNone": "None",
       "familiesCount": "{count} types",
       "unavailableHistory": "Archive unavailable for {nodes}: their tasks come from the copy ProxCenter keeps",
+      "searchVdc": "Search type, guest, user",
+      "unavailableVdc": "Part of the archive could not be read: this history may be incomplete",
       "fromHistory": "From the copy ProxCenter keeps: the node did not answer",
       "retentionTitle": "Task history retention",
       "retentionInfo": "ProxCenter keeps its copy of the tasks for {days} days",
@@ -9655,7 +9734,7 @@
     "helpResourceWeightsDesc": "Set to 0 to ignore a resource. Set to 2 for maximum priority. For example, Memory=1 CPU=0.3 Storage=0 means DRS focuses primarily on memory balance.",
     "excludedFromDRS": "Excluded from DRS",
     "placementConstraints": "Guest placement",
-    "placementConstraintsDesc": "Some guests have fewer destinations than others: a bridge, an SDN VNet or a storage they use exists on part of the nodes. A heterogeneous cluster is a valid shape and does not need correcting; load is balanced inside each group of nodes, and only a guest with no other node is worth attention.",
+    "placementConstraintsDesc": "Some guests have fewer destinations than others: a bridge, an SDN VNet or a storage they use exists on part of the nodes, or a Proxmox HA rule keeps them on some nodes. A heterogeneous cluster is a valid shape and does not need correcting; load is balanced inside each group of nodes, and only a guest with no other node is worth attention.",
     "balancingDomainsTitle": "Balancing domains",
     "domainGuests": "{count, plural, one {# guest} other {# guests}}",
     "domainSpread": "spread {value} pts",
@@ -9739,8 +9818,15 @@
     "pinnedReasons": {
       "noTarget": "No other node carries this guest's network or storage",
       "network": "Network {resource} unavailable on node {node}",
-      "storage": "Storage {resource} unavailable on node {node}"
-    }
+      "storage": "Storage {resource} unavailable on node {node}",
+      "haRule": "Proxmox HA rule {resource} keeps this guest off node {node}"
+    },
+    "typeNodeAntiAffinity": "Node exclusion",
+    "sourceProxmoxHa": "Proxmox HA",
+    "rulesFromProxmoxHa": "<strong>{count}</strong> rule(s) come from Proxmox VE HA: DRS never proposes a move they forbid. They are edited in Proxmox VE.",
+    "limitHaRuleShort": "HA rule {resource}",
+    "limitHaRule": "Proxmox HA rule {resource} allows {nodes}",
+    "placementConstrainedHa": "HA rules"
   },
   "usersPage": {
     "currentRoles": "Current roles",
@@ -11739,6 +11825,7 @@
     "groupByZone": "Zone"
   },
   "vdc": {
+    "standardStorage": "Standard storage",
     "catalogGrantTitle": "Catalogue",
     "catalogGrantHint": "Grant provider custom images and blueprints to this vDC. The tenant sees them in its catalogue and may deploy them in this vDC only; entries shared with all tenants are listed for reference.",
     "catalogGrantImages": "Custom images",
@@ -12520,9 +12607,53 @@
         "type": "Type",
         "nodes": "Nodes",
         "mtu": "MTU",
-        "ipam": "IPAM"
+        "ipam": "IPAM",
+        "state": "State",
+        "nodeState": "On nodes"
       },
-      "empty": "No SDN zones configured"
+      "empty": "No SDN zones configured",
+      "add": "Add zone",
+      "allNodes": "All nodes",
+      "nodeStateOk": "{count, plural, one {Running on # node} other {Running on # nodes}}",
+      "nodeStatus": {
+        "pending": "not applied",
+        "error": "error"
+      },
+      "managed": {
+        "vdc": "Managed by the vDC {name}: change it from the vDC",
+        "vlanPool": "Carries the VLAN networks of the vDCs on {name}: managed by ProxCenter",
+        "evpn": "Shared EVPN zone {name}: change it from Settings > Virtual Datacenters > EVPN zones",
+        "sharedUplink": "Shared uplink of the vDC {name}"
+      },
+      "notEditableType": "This zone type is managed in Proxmox",
+      "pendingDelete": "Removal staged: apply to complete it",
+      "deleteTitle": "Delete the zone",
+      "deleteConfirm": "Delete zone \"{zone}\"? The removal is staged and reaches the nodes on the next apply. Proxmox refuses it while a VNet uses the zone.",
+      "dialog": {
+        "createTitle": "Add an SDN zone",
+        "editTitle": "Edit zone {zone}",
+        "id": "Zone ID",
+        "idHint": "2 to 8 lowercase letters or digits",
+        "type": "Type",
+        "nodes": "Nodes",
+        "allNodes": "All nodes",
+        "mtu": "MTU",
+        "mtuDefault": "Proxmox default",
+        "ipam": "IPAM",
+        "ipamNone": "None",
+        "dhcp": "DHCP (dnsmasq)",
+        "dhcpNeedsIpam": "DHCP needs an IPAM",
+        "bridge": "Bridge",
+        "bridgeNotVlanAware": "This bridge is not VLAN aware: tagged traffic may not pass",
+        "vlanAware": "VLAN aware",
+        "notVlanAware": "not VLAN aware",
+        "peers": "Peers",
+        "peersHint": "VXLAN endpoints, separated by commas",
+        "peersFromNodes": "Cluster nodes",
+        "optionsFailed": "Could not read the nodes and bridges: {error}",
+        "stagedNotice": "The change is staged in Proxmox and reaches the nodes on the next apply.",
+        "nodesHint": "Leave empty for every node of the cluster"
+      }
     },
     "vnets": {
       "title": "VNets",
@@ -12534,7 +12665,21 @@
         "vlanAware": "VLAN Aware",
         "state": "State"
       },
-      "empty": "No VNets configured"
+      "empty": "No VNets configured",
+      "add": "Add VNet",
+      "deleteTitle": "Delete the VNet",
+      "deleteConfirm": "Delete VNet \"{vnet}\"? The removal is staged and reaches the nodes on the next apply. Proxmox refuses it while the VNet has subnets or guests.",
+      "dialog": {
+        "createTitle": "Add a VNet",
+        "editTitle": "Edit VNet {vnet}",
+        "id": "VNet ID",
+        "zone": "Zone",
+        "alias": "Alias",
+        "vlanId": "VLAN ID",
+        "vni": "VNI",
+        "vlanAware": "VLAN aware",
+        "noZone": "Add a zone first: the zones ProxCenter manages do not take VNets from here."
+      }
     },
     "options": {
       "controllers": {
@@ -12613,7 +12758,9 @@
       "loadFailed": "Failed to load: {error}"
     },
     "banner": {
-      "pending": "Unapplied SDN changes exist. Click Apply to commit them to the network."
+      "pending": "Unapplied SDN changes exist. Click Apply to commit them to the network.",
+      "nodesPending": "SDN configuration not applied on {nodes}. Apply pushes it to every node.",
+      "nodesError": "SDN configuration in error on {nodes}. Check that /etc/network/interfaces on these nodes ends with source /etc/network/interfaces.d/*, then apply again."
     },
     "apply": {
       "button": "Apply",
@@ -12626,12 +12773,46 @@
       "toast": {
         "applying": "Applying SDN configuration...",
         "success": "SDN configuration applied",
-        "failed": "Apply failed: {error}"
+        "failed": "Apply failed: {error}",
+        "successNodes": "SDN configuration applied on every node ({count})",
+        "nodesPending": "SDN configuration applied, but {nodes} still run the previous one",
+        "nodesError": "SDN configuration applied, but it failed on {nodes}"
       },
       "tooltip": {
         "noPending": "No pending changes",
         "noPermission": "Requires connection.manage permission"
+      },
+      "progress": {
+        "label": "SDN apply progress",
+        "waiting": "waiting for {nodes}",
+        "starting": "Starting the SDN apply...",
+        "reloading": "Reloading the network on {node} ({index} of {total})",
+        "confirming": "Checking the nodes: {done} of {total} up to date"
       }
+    },
+    "state": {
+      "new": "New",
+      "changed": "Changed",
+      "deleted": "Deleted"
+    },
+    "subnets": {
+      "button": "Subnets",
+      "title": "Subnets of {vnet}",
+      "empty": "No subnet on this VNet.",
+      "add": "Add subnet",
+      "addTitle": "New subnet",
+      "editTitle": "Edit subnet {cidr}",
+      "cidr": "CIDR",
+      "gateway": "Gateway",
+      "dhcpRanges": "DHCP ranges",
+      "dhcpRangesHint": "One range per line, first-last address",
+      "dnsPrefix": "DNS zone prefix",
+      "gatewayValue": "gateway {gateway}",
+      "dhcpValue": "DHCP {ranges}",
+      "dnsValue": "DNS {prefix}",
+      "notice": "Changes are staged in Proxmox and reach the nodes on the next apply. DHCP ranges are served when the zone runs DHCP.",
+      "deleteTitle": "Delete the subnet",
+      "deleteConfirm": "Delete subnet {cidr}? The removal is staged and reaches the nodes on the next apply."
     }
   },
   "twoFactor": {
@@ -12908,6 +13089,49 @@
     "deletedCaption": "vDC deleted, samples kept {days} days after they were taken",
     "emptyDeleted": "No sample of this vDC in this period.",
     "dialogTitleDeleted": "Usage history: {name} (deleted)"
+  },
+  "vdcShowback": {
+    "tabLabel": "Showback",
+    "title": "Showback",
+    "subtitle": "What each vDC cost over the month: the vCPU, RAM, disk and guests allocated to it, priced with the grid below. Read from the usage history, never from Proxmox.",
+    "month": "Month",
+    "exportFocus": "Export FOCUS",
+    "exportCsv": "Export CSV",
+    "unpriced": "No price for {resources}: left out of the costs. Set a price in the grid below.",
+    "empty": "No vDC usage recorded for this month.",
+    "vdc": "vDC",
+    "tenant": "Tenant",
+    "total": "Total",
+    "sku": {
+      "vcpu": "vCPU",
+      "ram": "RAM",
+      "storage": "Disk",
+      "vm": "Guests"
+    },
+    "apiHint": "FOCUS 1.4 is read as is by FinOps tools (Finout, Cloudability, Power BI). For a daily file: GET /api/v1/admin/showback/export?date=YYYY-MM-DD with a pxc_ token holding the reports:read scope.",
+    "rate": {
+      "vcpuHour": "vCPU / hour",
+      "ramGibHour": "GiB RAM / hour",
+      "storageGibMonth": "GiB disk / month",
+      "vmHour": "Guest / hour"
+    },
+    "inherit": "Grid price",
+    "notPriced": "Not priced",
+    "gridTitle": "Price grid",
+    "gridSubtitle": "The prices that value the usage history. A change applies to every report and export at once, past months included.",
+    "saved": "Price grid saved.",
+    "currency": "Currency",
+    "providerName": "Issuer name",
+    "providerNameHelp": "Who shows or invoices the costs, written in every exported line.",
+    "gridRates": "Default prices",
+    "ratesHelp": "An empty price leaves the resource out. A month counts 730 hours.",
+    "storageRates": "Disk price per storage",
+    "storage": "Storage",
+    "addStorageRate": "Add a storage price",
+    "storageRatesHelp": "Only a storage under a vDC storage policy is measured apart and can have its own price. The rest of the disk takes the default price.",
+    "vdcRates": "Prices of a vDC",
+    "addVdcRate": "Add a vDC price",
+    "vdcRatesHelp": "A negotiated price for one vDC: an empty field keeps the default price. A disk priced per storage keeps its storage price."
   },
   "hostDrain": {
     "titleSelection": "Migrate selection ({count})",
@@ -14283,7 +14507,18 @@
       "applyingInline": "being applied: {list}",
       "applyingNoCount": "Changes being applied",
       "clusterAdded": "cluster {name} will be added",
-      "clustersAdded": "{count, plural, one {# cluster will be added} other {# clusters will be added}}"
+      "clustersAdded": "{count, plural, one {# cluster will be added} other {# clusters will be added}}",
+      "rules": {
+        "added": "{count, plural, one {# assignment rule added} other {# assignment rules added}}",
+        "changed": "{count, plural, one {# assignment rule changed} other {# assignment rules changed}}",
+        "removed": "{count, plural, one {# assignment rule removed} other {# assignment rules removed}}",
+        "moved": "{count, plural, one {# assignment rule moved} other {# assignment rules moved}}"
+      },
+      "groups": {
+        "added": "{count, plural, one {# group added} other {# groups added}}",
+        "changed": "{count, plural, one {# group changed} other {# groups changed}}",
+        "removed": "{count, plural, one {# group removed} other {# groups removed}}"
+      }
     },
     "firstRun": {
       "title": "Set up micro-segmentation",
@@ -14422,7 +14657,13 @@
             "enforce": "Only the flows of the policy leave the zone"
           }
         },
-        "gatewayTip": "Gateway {ip}"
+        "gatewayTip": "Gateway {ip}",
+        "memberByRule": "By rule",
+        "memberByRuleN": "By rule {position}",
+        "memberByRuleHint": "Placed in this zone by an assignment rule.",
+        "memberExcluded": "Excluded from rules",
+        "memberExcludedHint": "Queued: the guest leaves the assignment rules on the next apply.",
+        "excludeMember": "Exclude from rules"
       },
       "flow": {
         "learned": "Learned",
@@ -14514,6 +14755,10 @@
         "dstKind": "Destination type",
         "kindZone": "Zone",
         "kindCidr": "CIDR",
+        "kindGroup": "Group",
+        "srcGroup": "Source group",
+        "dstGroup": "Destination group",
+        "noGroups": "No group yet: create one in the Groups section",
         "srcZone": "Source zone",
         "dstZone": "Destination zone",
         "srcCidr": "Source CIDR",
@@ -14538,6 +14783,7 @@
         "cidrInvalid": "Invalid CIDR, for example 10.0.0.0/24",
         "cidrHostBits": "Invalid CIDR: host bits are set, use {masked}",
         "cidrBoth": "A flow cannot have a CIDR on both sides.",
+        "groupInvalid": "This group no longer exists, choose another",
         "protoInvalid": "Invalid protocol",
         "portInvalid": "Invalid port. Use 80, 80,443 or 8000:8100 (1 to 65535).",
         "portNotAllowed": "A port is not allowed with this protocol.",
@@ -14549,6 +14795,7 @@
         "exceptionTitle": "Delete this exception?",
         "zoneBody": "The zone is removed from the draft. Nothing changes on Proxmox until you apply.",
         "zoneBodyExceptions": "The zone and its {count, plural, one {# exception} other {# exceptions}} are removed from the draft. Nothing changes on Proxmox until you apply.",
+        "zoneBodyRules": "{count, plural, one {Its assignment rule goes} other {Its # assignment rules go}} with it.",
         "flowBody": "The flow is removed from the draft. Nothing changes on Proxmox until you apply.",
         "exceptionBody": "The exception is removed from the draft. Nothing changes on Proxmox until you apply.",
         "confirm": "Delete"
@@ -14616,7 +14863,13 @@
         "partialSome": "Saved on some clusters only; the others were not saved: {error}",
         "willRemove": "Will be removed",
         "willRemoveHint": "Unticked: taken out of this zone on the next apply. Tick it again to keep it.",
-        "confirmChanges": "Save: {add, number} to assign, {remove, number} to remove"
+        "confirmChanges": "Save: {add, number} to assign, {remove, number} to remove",
+        "byRule": "By rule",
+        "byRuleHint": "Placed in this zone by an assignment rule. Unticking it excludes the guest from the rules.",
+        "pendingExclusion": "Excluded from rules",
+        "exclusionHint": "Queued: the guest leaves the rules on the next apply. Select it again to keep it under the rules.",
+        "willExclude": "Will be excluded from rules",
+        "willExcludeHint": "Unticked: excluded from the assignment rules on the next apply. Tick it again to keep it."
       },
       "preflightButton": "Pre-flight checks",
       "state": {
@@ -14651,9 +14904,9 @@
         "stateColumn": "State",
         "actions": "Actions",
         "outside": "Outside the zones",
+        "groups": "Groups",
         "addFlowInto": "New flow into {zone}",
         "addFlowShort": "Flow",
-        "filter": "Filter by zone or service",
         "noMatch": "No flow matches the filter.",
         "groupCount": "{count, plural, one {# flow} other {# flows}}",
         "state": {
@@ -14742,7 +14995,19 @@
       "guestsUnread": "The guests of {clusters} could not be read: they are not listed.",
       "guestsUnreadSome": "The guests of some clusters could not be read: they are not listed.",
       "guestsUncounted": "The guests of {clusters} could not be read: they are not counted.",
-      "guestsUncountedSome": "The guests of some clusters could not be read: they are not counted."
+      "guestsUncountedSome": "The guests of some clusters could not be read: they are not counted.",
+      "sections": {
+        "label": "Policy sections",
+        "zones": "Zones",
+        "rules": "Assignment rules",
+        "groups": "Groups",
+        "flows": "Flows",
+        "changed": "Changes not applied yet",
+        "search": "Search",
+        "searchLabel": "Search zones, rules, groups and flows",
+        "clearSearch": "Clear the search"
+      },
+      "zonesNoMatch": "No zone matches the search."
     },
     "plan": {
       "title": "Micro-segmentation plan",
@@ -14822,7 +15087,8 @@
       },
       "firewallOffBlock": "Apply is unavailable: the cluster firewall is off on {names}.",
       "firewallOffRefused": "Nothing was applied: the cluster firewall is off on {names}, so nothing would be filtered there. Turn it on in Proxmox, then plan again.",
-      "firewallOffRefusedAny": "Nothing was applied: the cluster firewall is off on a cluster of the policy, so nothing would be filtered there. Turn it on in Proxmox, then plan again."
+      "firewallOffRefusedAny": "Nothing was applied: the cluster firewall is off on a cluster of the policy, so nothing would be filtered there. Turn it on in Proxmox, then plan again.",
+      "deferred": "{count, plural, one {# guest is waiting for its OS type or addresses and will be placed at the next pass: {names}} other {# guests are waiting for their OS type or addresses and will be placed at the next pass: {names}}}"
     },
     "drifts": {
       "asOf": "As of the last full run, {time}",
@@ -14980,6 +15246,10 @@
         "unzoned_same_network": {
           "title": "Guest outside every zone on a filtered network",
           "detail": "{name} is in no zone and shares {networks} with {zones}: it is not filtered."
+        },
+        "self_rule_skipped": {
+          "title": "ProxCenter VM matches an assignment rule",
+          "detail": "{name} is the VM of ProxCenter itself and matches an assignment rule: it is not placed in a zone."
         }
       },
       "chip": {
@@ -15008,7 +15278,8 @@
         "ipfilter_no_address": "No address to filter",
         "ipfilter_address_held": "Address held",
         "ipfilter_manual": "List by hand",
-        "unzoned_same_network": "Unfiltered neighbour"
+        "unzoned_same_network": "Unfiltered neighbour",
+        "self_rule_skipped": "ProxCenter VM"
       },
       "zoneFilter": "Zone {name} only",
       "zoneFilterClear": "Show every zone",
@@ -15038,7 +15309,8 @@
         "ipfilter_no_address": "Members not filtered for lack of an address ({count, number})",
         "ipfilter_address_held": "Addresses held back by the IP filter ({count, number})",
         "ipfilter_manual": "IP filter lists made by hand ({count, number})",
-        "unzoned_same_network": "Guests outside every zone on the network of an enforced zone ({count, number})"
+        "unzoned_same_network": "Guests outside every zone on the network of an enforced zone ({count, number})",
+        "self_rule_skipped": "ProxCenter VM matching an assignment rule ({count, number})"
       },
       "noneZone": "none",
       "select": "Select {name}",
@@ -15070,7 +15342,8 @@
         "refused": "A node whose own firewall is on does not let the web UI (8006) and SSH (22) in, so the cluster firewall was left off. Allow them in that node's firewall, or turn it off, then try again.",
         "refusedTraffic": "Left off: the node firewalls would cut traffic between the nodes."
       },
-      "fixAllow": "Allow this address"
+      "fixAllow": "Allow this address",
+      "fixRules": "Open the assignment rules"
     },
     "observation": {
       "sampling": "Proxmox logs at most one line per second per chain by default, so busy flows may be under-counted.",
@@ -15347,7 +15620,9 @@
         "newIncoming": "New incoming flow",
         "newOutgoing": "New outgoing flow",
         "egressBlock": "Block outbound",
-        "egressReopen": "Reopen outbound"
+        "egressReopen": "Reopen outbound",
+        "excludeMember": "Exclude from rules",
+        "keepInRules": "Keep under the rules"
       },
       "edgePanel": {
         "detailsTitle": "Flow details",
@@ -15359,6 +15634,7 @@
       },
       "partial": "Partial: only the first {count, number} pending flows are drawn.",
       "hiddenClusters": "{count, plural, one {The guests of # cluster outside your scope are not shown.} other {The guests of # clusters outside your scope are not shown.}}",
+      "hiddenGroupFlows": "{count, plural, one {# group flow not shown} other {# group flows not shown}}",
       "filters": {
         "title": "Flows:"
       },
@@ -15730,6 +16006,9 @@
         "notify_paused": "Engine paused",
         "notify_unprotected": "Unprotected guests",
         "notify_blocked": "Blocked flows",
+        "notify_zone_entered": "Automatic entry into a blocking zone",
+        "notify_zone_left": "Zone left without a click",
+        "notify_group_joined": "Entry into a group that opens access",
         "ip_filter": "IP filter on zone members"
       },
       "hints": {
@@ -16336,6 +16615,192 @@
         "unzoned": "{count, plural, one {# guest outside every zone shares the network of an enforced zone: it is not filtered.} other {# guests outside every zone share the network of an enforced zone: they are not filtered.}}",
         "seeDrifts": "See the drifts"
       }
+    },
+    "rules": {
+      "title": "Assignment rules",
+      "add": "Add a rule",
+      "empty": "No assignment rule yet.",
+      "count": "{count, plural, one {# guest} other {# guests}}",
+      "countHint": "Guests this rule places in its zone, as last applied",
+      "countUnknown": "The guests are counted once the orchestrator has read the inventory",
+      "ruleLabel": "Rule {position}",
+      "moveUp": "Move rule up",
+      "moveDown": "Move rule down",
+      "edit": "Edit rule",
+      "delete": "Delete rule",
+      "showDetails": "Show details of rule {position}",
+      "hideDetails": "Hide details of rule {position}",
+      "detailZone": "Zone",
+      "detailPosition": "Position",
+      "detailComment": "Comment",
+      "detailCriteria": "Criteria",
+      "noComment": "No comment",
+      "deletedZone": "Deleted zone",
+      "moveFailed": "The rule could not be moved.",
+      "deleteDialog": {
+        "title": "Delete rule {position}?",
+        "body": "The guests it places in the zone go back to their zone tag, or to no zone, on the next apply.",
+        "confirm": "Delete"
+      },
+      "dialog": {
+        "titleNew": "New assignment rule",
+        "titleEdit": "Edit assignment rule",
+        "zone": "Zone",
+        "criteria": "Criteria",
+        "comment": "Comment",
+        "commentPlaceholder": "Optional",
+        "save": "Save",
+        "close": "Close",
+        "noZones": "Create a zone first."
+      },
+      "preview": {
+        "loading": "Computing the preview...",
+        "result": "{matches, plural, one {# guest matches} other {# guests match}}, {moves, plural, one {# changes zone} other {# change zone}}",
+        "deferred": "{count, plural, one {# guest cannot be judged yet (address or OS not known)} other {# guests cannot be judged yet (address or OS not known)}}",
+        "selfUnknown": "ProxCenter's own addresses are unknown: check that no rule matches the ProxCenter VM",
+        "notComputed": "The preview is available once the orchestrator has read the inventory.",
+        "failed": "The preview could not be computed.",
+        "incomplete": "Complete the criteria to see the preview.",
+        "warning": "{count, number} guests enter the zone {zone}, which is enforced: their traffic is filtered from the next apply.",
+        "partial": "{answered} of {total} clusters answered, the counts are partial",
+        "from": "from {zone}",
+        "fromNone": "from no zone",
+        "to": "to {zone}",
+        "toNone": "to no zone",
+        "leaving": "{count, plural, one {# guest leaves the zone} other {# guests leave the zone}}",
+        "none": "No guest matches these criteria."
+      },
+      "editor": {
+        "addCriterion": "Add a criterion",
+        "removeCriterion": "Remove criterion {n}",
+        "field": "Field of criterion {n}",
+        "op": "Operator of criterion {n}",
+        "value": "Value of criterion {n}",
+        "valuePlaceholder": "Value"
+      },
+      "field": {
+        "name": "Name",
+        "tag": "Tag",
+        "pool": "Pool",
+        "node": "Node",
+        "type": "Type",
+        "os": "OS"
+      },
+      "op": {
+        "equals": "equals",
+        "starts_with": "starts with",
+        "contains": "contains",
+        "regex": "matches (regex)"
+      },
+      "osFamily": {
+        "windows": "Windows",
+        "linux": "Linux",
+        "other": "Other"
+      },
+      "typeValue": {
+        "qemu": "Virtual machine",
+        "lxc": "Container"
+      },
+      "summary": {
+        "criterion": "{field} {op} {value}",
+        "and": "and",
+        "field": {
+          "name": "name",
+          "tag": "tag",
+          "pool": "pool",
+          "node": "node",
+          "type": "type",
+          "os": "OS"
+        },
+        "op": {
+          "equals": "=",
+          "starts_with": "starts with",
+          "contains": "contains",
+          "regex": "matches"
+        }
+      },
+      "errors": {
+        "valueRequired": "Enter a value.",
+        "valueTooLong": "At most 128 characters.",
+        "regexInvalid": "This regular expression is not valid.",
+        "tagPrefix": "A tag that starts with {prefix} is reserved for the zones.",
+        "tooMany": "At most 8 criteria.",
+        "none": "Add at least one criterion."
+      },
+      "noMatch": "No rule matches the search."
+    },
+    "groups": {
+      "title": "Groups",
+      "add": "Add a group",
+      "empty": "No group yet.",
+      "count": "{count, plural, one {# member} other {# members}}",
+      "countHint": "Guests of the group placed in an active zone, as last applied",
+      "countUnknown": "The members are counted once the orchestrator has read the inventory",
+      "rowLabel": "Group {name}",
+      "edit": "Edit group",
+      "delete": "Delete group",
+      "showDetails": "Show details of group {name}",
+      "hideDetails": "Hide details of group {name}",
+      "detailName": "Name",
+      "detailLabel": "Label",
+      "detailRules": "Rules",
+      "detailGuests": "Guests",
+      "noLabel": "No label",
+      "noRules": "No rule",
+      "noGuests": "No guest picked",
+      "or": "or",
+      "guestsCount": "{count, plural, one {# guest picked} other {# guests picked}}",
+      "deleteDialog": {
+        "title": "Delete group {name}?",
+        "body": "The group disappears from Proxmox at the next apply. A flow that names it must be removed first.",
+        "confirm": "Delete",
+        "inUse": "This group is used by {count, plural, one {# flow} other {# flows}}. Remove the flow first."
+      },
+      "dialog": {
+        "titleNew": "New group",
+        "titleEdit": "Edit group",
+        "name": "Name",
+        "nameTip": "1 to 14 characters: a lowercase letter, then lowercase letters, digits or hyphens. It cannot be changed afterwards.",
+        "nameInvalid": "Lowercase letters, digits and hyphens, starting with a letter, 14 characters at most.",
+        "nameTaken": "A group already has this name.",
+        "label": "Label",
+        "labelPlaceholder": "Optional",
+        "color": "Color",
+        "rule": "Rule {n}",
+        "ruleTip": "A guest is in the group when it matches at least one rule. The criteria of a rule must all match.",
+        "removeRule": "Remove rule {n}",
+        "addRule": "Add a rule",
+        "rules": "Rules",
+        "guests": "Guests",
+        "guestsTip": "Guests added by hand, whatever the rules say.",
+        "guestsPlaceholder": "Pick guests",
+        "guestsLoading": "Loading the guests...",
+        "guestsFailed": "The guests could not be read.",
+        "guestsNone": "No guest",
+        "guestsMore": "+{count} more",
+        "needOne": "Add at least one rule or one guest.",
+        "tooManyRules": "At most {max} rules.",
+        "tooManyGuests": "At most {max} guests picked.",
+        "save": "Save",
+        "close": "Close"
+      },
+      "preview": {
+        "incomplete": "Complete the rules to see the preview.",
+        "loading": "Computing the preview...",
+        "failed": "The preview could not be computed.",
+        "notComputed": "The preview is available once the orchestrator has read the inventory.",
+        "members": "{count, plural, one {# member} other {# members}}",
+        "noMembers": "No guest is a member yet.",
+        "outside": "{count, plural, one {# guest matches, outside any active zone} other {# guests match, outside any active zone}}",
+        "noOutside": "Every matching guest is in an active zone.",
+        "outsideHint": "These guests join the group once they are placed in a zone that is observing or blocking.",
+        "more": "{count, plural, one {# more guest} other {# more guests}}",
+        "unknown": "{count, plural, one {# guest matches, its cluster is not read yet} other {# guests match, their cluster is not read yet}}",
+        "partial": "{answered} of {total} clusters answered, the counts are partial"
+      },
+      "flowsCount": "{count, plural, one {# flow} other {# flows}}",
+      "showFlows": "Show the flows of {name}",
+      "noMatch": "No group matches the search."
     }
   },
   "bulkPower": {

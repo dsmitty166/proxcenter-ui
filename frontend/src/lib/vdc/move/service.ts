@@ -18,6 +18,7 @@ import { checkMigrationTunnel } from '@/lib/migration/tunnelVersion'
 import { resolveInstanceId } from '@/lib/migration/orphan-sweep'
 import { PVE_DEFAULT_CPU_MODEL, validateCpuAgainstPolicy } from '@/lib/vdc/computePolicy'
 import { checkVdcQuota, getVdcStorageUsedMb } from '@/lib/vdc/quota'
+import { QuotaUnverifiableError } from '@/lib/vdc/quotaErrors'
 import {
   diskStoragesOf,
   findVdcByPool,
@@ -37,6 +38,7 @@ import {
   type MoveIssue,
   type MoveMapping,
 } from './plan'
+import { REMOTE_MIGRATE_POST_TIMEOUT_MS, findDispatchedCopy, isPveRefusal } from './dispatched'
 import { bwlimitKiBps, loadVdcMoveSettings, type VdcMoveSettings } from './settings'
 
 export const ACTIVE_MOVE_STATUSES = ['queued', 'copying', 'finalizing'] as const
@@ -380,7 +382,10 @@ async function targetBlockers(source: MoveSource, target: MoveVdc, mapping: Move
       addStorageMb: source.inspected.totalDiskMb,
       addVms: 1,
       addStorageMbByStorage: byStorage,
-    }, quotaPoliciesOf(target), targetNode)
+    }, quotaPoliciesOf(target), targetNode).catch((e: unknown) => {
+      if (e instanceof QuotaUnverifiableError) throw new MoveRequestError(503, e.code, e.message)
+      throw e
+    })
     if (!quota.allowed) blockers.push({ code: 'QUOTA_EXCEEDED', details: quota.violations })
   }
 
@@ -451,6 +456,9 @@ async function stopGuest(source: MoveSource, moveId: string): Promise<void> {
 /** Ask the source cluster to copy the guest, the move row already exists. */
 async function launchCopy(moveId: string, plan: MovePlan, actor: MoveActor, stopFirst: boolean): Promise<string> {
   const { source, target } = plan
+  // Set once the copy is asked for: from then on a failure may hide a copy
+  // Proxmox started anyway, and "nothing was copied" has to be checked.
+  let dispatchedAt: number | null = null
   try {
     if (stopFirst) await stopGuest(source, moveId)
     const targetConn = await loadPveConnection(target.connectionId)
@@ -481,17 +489,35 @@ async function launchCopy(moveId: string, plan: MovePlan, actor: MoveActor, stop
       throw new Error(GUEST_CHANGED_MESSAGE)
     }
 
+    // A few seconds of margin on the clock of the source node.
+    dispatchedAt = Math.floor(Date.now() / 1000) - 30
     const upid = await pveFetch<string>(source.conn, `/nodes/${encodeURIComponent(source.node)}/qemu/${source.vmid}/remote_migrate`, {
       method: 'POST',
       body: new URLSearchParams(params).toString(),
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    })
+    }, { timeoutMs: REMOTE_MIGRATE_POST_TIMEOUT_MS })
     if (typeof upid !== 'string' || !upid.startsWith('UPID:')) throw new Error('Proxmox did not start the copy')
 
     await prisma.vdcMove.update({ where: { id: moveId }, data: { status: 'copying', upid, heartbeatAt: new Date() } })
 
     return upid
   } catch (e: any) {
+    if (dispatchedAt !== null && !isPveRefusal(e)) {
+      const copy = await findDispatchedCopy(source.conn, source.node, source.vmid, { node: plan.targetNode, vmid: plan.targetVmid }, dispatchedAt)
+      if (copy.state === 'started') {
+        await prisma.vdcMove.update({ where: { id: moveId }, data: { status: 'copying', upid: copy.upid, heartbeatAt: new Date() } })
+
+        return copy.upid
+      }
+      if (copy.state === 'unknown') {
+        // Left queued with a fresh heartbeat: the reconciler looks for the
+        // task again once the heartbeat is stale, then follows or closes it.
+        await prisma.vdcMove.update({ where: { id: moveId }, data: { heartbeatAt: new Date() } })
+        throw new MoveRequestError(502, 'MOVE_START_UNCONFIRMED', actor.isProvider
+          ? `Proxmox did not confirm the copy (${String(e?.message || e)}); the move is checked again and followed if it started.`
+          : 'Proxmox did not confirm the copy; the move is checked again and followed if it started.')
+      }
+    }
     // Nothing was copied: the guest stays where it is, in its vDC (stopped
     // when the failure came after the shutdown of an offline move).
     await prisma.vdcMove.update({

@@ -6,10 +6,10 @@ import { buildNodeResourceId, checkPermission, PERMISSIONS } from "@/lib/rbac"
 import { orchestratorHeaders } from "@/lib/orchestrator/headers"
 import { drainNodes, publicDrain } from "@/lib/hostDrain/access"
 import { forkOrchestratorFetch as fetch } from "@/fork/orchestrator/fetch" // FORK: see FORK.md
+import { ORCHESTRATOR_URL } from "@/lib/orchestrator/url"
 
 export const runtime = "nodejs"
 
-const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || "http://localhost:8080"
 
 // GET /api/v1/orchestrator/host-drains/[id]
 // A drain lists every guest of its node: only a tenant that owns the cluster
