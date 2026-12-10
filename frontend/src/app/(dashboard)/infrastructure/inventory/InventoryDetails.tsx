@@ -3849,7 +3849,7 @@ return vm?.isCluster ?? false
                 explorerFiles, explorerLoading, explorerMode, explorerPath, explorerSearch,
                 filteredExplorerFiles, haComment, haConfig, haEditing, haError,
                 haFailback, haGroup, haGroups, haLoading, haMaxRelocate, haMaxRestart,
-                haSaving, haState, loadBackupContent, loadBackupContentViaPbs, loadHaConfig,
+                haSaving, haState, loadBackupContent, loadBackupContentViaPbs, loadBackups, loadHaConfig,
                 loadNotes, loadTasks, loading, localTags, memory,
                 memoryModified, navigateToBreadcrumb, navigateToFolder, navigateUp, numaEnabled, newSnapshotDesc,
                 newSnapshotName, newSnapshotRam, notesEditing, notesError, notesLoading,

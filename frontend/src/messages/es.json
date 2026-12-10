@@ -162,6 +162,21 @@
         "changes": "Seguimiento de cambios",
         "availability": "Historial de disponibilidad"
       }
+    },
+    "supportBundle": {
+      "title": "Paquete de soporte",
+      "description": "Ejecútelo en el host de ProxCenter: recopila registros y estado, oculta todos los secretos y cifra el archivo para el soporte de ProxCenter. Envíe el archivo .p7m a support@proxcenter.io.",
+      "descriptionHa": "Ejecútelo en cada nodo: recopila registros y estado, oculta todos los secretos y cifra el archivo para el soporte de ProxCenter. Envíe los archivos .p7m a support@proxcenter.io.",
+      "logs": "Registros",
+      "range": {
+        "24h": "Últimas 24 horas",
+        "72h": "Últimas 72 horas",
+        "7d": "Últimos 7 días"
+      },
+      "anonymize": "Anonimizar direcciones y nombres",
+      "command": "Comando",
+      "copy": "Copiar el comando",
+      "copied": "Copiado"
     }
   },
   "common": {
@@ -2600,7 +2615,8 @@
         "pbs_datastore_offline": "El datastore {datastore} está fuera de línea por mantenimiento y se deja como está."
       }
     },
-    "pbsUpdatesUpgradeSshHint": "Active SSH en esta conexión (Ajustes > Conexiones) para instalar las actualizaciones desde ProxCenter."
+    "pbsUpdatesUpgradeSshHint": "Active SSH en esta conexión (Ajustes > Conexiones) para instalar las actualizaciones desde ProxCenter.",
+    "storageSnippetsHint": "Proxmox no acepta snippets a través de su API: coloque el archivo en la carpeta snippets de este almacenamiento en el nodo (para local: /var/lib/vz/snippets)."
   },
   "inventoryPage": {
     "newTag": "Nueva etiqueta...",
@@ -3074,7 +3090,11 @@
       "testConsole": "Consola",
       "testStop": "Detener la prueba",
       "testBlocksCutover": "Detenga la prueba en curso antes del cutover",
-      "testRowLabel": "Prueba"
+      "testRowLabel": "Prueba",
+      "nodeDownloadsToggle": "¿Nodo sin acceso directo a Internet?",
+      "nodeDownloadsBody": "Declare su proxy en Proxmox, Centro de datos > Opciones > Proxy HTTP: la preparación descargará a través de él, como apt. O descargue estos archivos en otra máquina, cópielos en el nodo como se indica y vuelva a intentarlo.",
+      "nodeDownloadsCopy": "Copiar",
+      "nodeDownloadsCopied": "Copiado"
     },
     "extDashboard": {
       "hosts": "Hosts",
@@ -3649,6 +3669,7 @@
       "addRefused": {
         "pool": "Respalda el pool {pool}: el invitado entra a través del pool",
         "other_node": "Solo se ejecuta en el nodo {node}, no en el del invitado",
+        "other_node_vdc": "Solo se ejecuta en un host, no en el de este invitado",
         "already": "Ya selecciona este invitado",
         "no_selection": "No selecciona ningún invitado"
       }
@@ -3950,7 +3971,13 @@
           "sun": "domingo"
         }
       }
-    }
+    },
+    "deleteBackupTitle": "Eliminar copia de seguridad",
+    "deleteBackupLocation": "Ubicación",
+    "deleteBackupWarning": "La copia de seguridad se elimina de forma permanente. Esta acción no se puede deshacer.",
+    "deleteBackupAction": "Eliminar copia de seguridad",
+    "deleteBackupProtected": "Copia de seguridad protegida: quite la protección antes de eliminarla.",
+    "deleteBackupPending": "Eliminación iniciada: Proxmox todavía la está procesando. Actualice en un momento."
   },
   "backup": {
     "notifAuto": "Auto",
@@ -5234,7 +5261,8 @@
       "syslog_forwarding": "Reenvío Syslog / SIEM",
       "platform_status": "Estado de la plataforma",
       "backup_restore_drills": "Simulacros de restauración de copias",
-      "gpu_management": "Gestión de GPU"
+      "gpu_management": "Gestión de GPU",
+      "showback": "Showback de vDC"
     },
     "categoryLabels": {
       "infrastructure": "Infraestructura",
@@ -7295,6 +7323,10 @@
       "checks": {
         "target_vmids": "Disponibilidad de los VMID de destino",
         "target_qemu": "Versión de qemu-server en el destino",
+        "target_pve_container": "Versión de pve-container en el destino",
+        "container_idmap": "Asignación de ID del contenedor",
+        "container_raw_mount": "Entradas de montaje LXC sin procesar del contenedor",
+        "unreplicable_container": "Contenedores replicables",
         "source_health": "Estado del almacenamiento de origen",
         "target_health": "Estado del almacenamiento de destino",
         "target_space": "Capacidad del pool destino",
@@ -7325,7 +7357,7 @@
       "totalSnaps": "Snapshots totales",
       "orphans": "Huérfanos",
       "clusters": "Clústeres",
-      "searchPlaceholder": "Buscar clúster, pool, imagen, snap, VMID, nombre de VM…",
+      "searchPlaceholder": "Buscar clúster, pool, imagen, snap, VMID, nombre de invitado…",
       "allClusters": "Todos los clústeres",
       "allStatuses": "Todos los estados",
       "activeJobs": "Trabajos activos",
@@ -7336,7 +7368,7 @@
       "cluster": "Clúster",
       "pool": "Pool",
       "image": "Imagen",
-      "vm": "VM",
+      "vm": "Invitado",
       "snapshot": "Snapshot",
       "age": "Antigüedad",
       "imageSize": "Tamaño de imagen",
@@ -7372,7 +7404,7 @@
       "suspended": "Suspendida (prueba en curso)",
       "replicaStarted": "Omitida: su réplica está iniciada en el sitio DR",
       "pending": "Pendiente",
-      "noMatch": "Sin VMs coincidentes",
+      "noMatch": "Sin invitados coincidentes",
       "partial": "Parcialmente sincronizado",
       "failedOver": "Conmutado",
       "skipped": "Omitido (invitado ocupado)",
@@ -7394,12 +7426,12 @@
       "primary": "Primario",
       "disasterRecovery": "DR",
       "nodes": "nodos",
-      "vms": "VMs",
+      "vms": "Invitados",
       "connected": "Conectado",
       "degraded": "Degradado",
       "noConnection": "Sin conexión",
-      "protectedVms": "VMs protegidas",
-      "unprotectedVms": "VMs sin protección",
+      "protectedVms": "Invitados protegidos",
+      "unprotectedVms": "Invitados sin protección",
       "avgRpo": "RPO medio",
       "lastSync": "Última sincronización",
       "concurrentJobs": "Concurrentes",
@@ -7438,12 +7470,13 @@
       "nextSync": "Próxima sincronización",
       "retryBadge": "reintento {count}/{max} en {in}",
       "retryTooltip": "Intento de reintento automático {count}/{max} programado a las {at}",
-      "perVmTitle": "Estado por VM",
-      "perVmEmpty": "Aún no hay estado por VM. El estado se registra a partir de la próxima sincronización.",
+      "perVmTitle": "Estado por invitado",
+      "perVmEmpty": "Aún no hay estado por invitado. El estado se registra a partir de la próxima sincronización.",
+      "unnamedJob": "Trabajo de replicación",
       "bandwidthHistory": "Historial de ancho de banda",
       "bandwidthHistoryEmpty": "Aún no hay muestras. El gráfico se rellena a medida que el trabajo sincroniza.",
       "deleteConfirmTitle": "Eliminar trabajo de replicación",
-      "deleteConfirmDesc": "Esto eliminará el trabajo de replicación y su historial local. Las VMs y sus discos no se modifican.",
+      "deleteConfirmDesc": "Esto eliminará el trabajo de replicación y su historial local. Los invitados y sus discos no se modifican.",
       "deleteOrphansNote": "Pueden quedar snapshots mirror en el almacenamiento. Revise los snapshots huérfanos en la pestaña Snapshots.",
       "source": "Origen",
       "target": "Destino",
@@ -7453,15 +7486,15 @@
       "throughput": "Throughput",
       "bandwidth": "Ancho de banda",
       "actions": "Acciones",
-      "deleteJobInUse": "Este trabajo protege VM del plan de recuperación {plans}. Quítelas del plan, o elimine el plan, antes de eliminar el trabajo.",
+      "deleteJobInUse": "Este trabajo protege invitados del plan de recuperación {plans}. Quítelos del plan, o elimine el plan, antes de eliminar el trabajo.",
       "deleteJobRunning": "Hay una sincronización de este trabajo en curso. Vuelva a intentarlo cuando termine.",
       "syncNow": "Sincronizar ahora",
       "resume": "Reanudar",
       "pause": "Pausar",
       "recentLogs": "Logs recientes",
-      "searchPlaceholder": "Buscar VMs...",
+      "searchPlaceholder": "Buscar invitados...",
       "noJobs": "No hay trabajos de replicación configurados",
-      "noJobsDesc": "Cree un trabajo para replicar VM entre sitios con Ceph RBD o ZFS.",
+      "noJobsDesc": "Cree un trabajo para replicar invitados entre sitios con Ceph RBD o ZFS.",
       "noJobFound": "No se ha encontrado ningún trabajo",
       "noJobFoundDesc": "Modifica los filtros o crea un nuevo trabajo de replicación.",
       "selectJob": "Selecciona un trabajo para ver los detalles.",
@@ -7480,11 +7513,12 @@
     "plans": {
       "planName": "Plan",
       "sourceDestination": "Origen / Destino",
+      "guests": "Invitados",
       "lastTest": "Última prueba",
       "neverTested": "Nunca probado",
       "testOverdue": "Prueba vencida (>30 d)",
       "noPlans": "No hay planes de recuperación",
-      "noPlansDesc": "Crea un plan de recuperación para definir procedimientos de failover para tus VMs protegidas.",
+      "noPlansDesc": "Crea un plan de recuperación para definir procedimientos de failover para tus invitados protegidos.",
       "selectPlan": "Selecciona un plan para ver los detalles.",
       "tierCritical": "Crítico",
       "tierImportant": "Importante",
@@ -7516,13 +7550,17 @@
       "title": "Crear trabajo de replicación",
       "name": "Nombre del trabajo",
       "namePlaceholder": "p. ej., Replicación de BD de producción",
-      "nameHelp": "Opcional. Se muestra como encabezado sobre la lista de VMs",
+      "nameHelp": "Opcional. Se muestra como encabezado sobre la lista de invitados",
       "sourceCluster": "Clúster origen",
-      "selectVMs": "Seleccionar VMs",
-      "searchVMs": "Buscar VMs...",
-      "noVMs": "No hay VMs disponibles",
-      "noTags": "No se han encontrado etiquetas en las VMs origen",
-      "selectedCount": "{count} VM(s) seleccionada(s)",
+      "selectVMs": "Seleccionar invitados",
+      "guestsToggle": "Invitados",
+      "tagsToggle": "Etiquetas",
+      "searchVMs": "Buscar invitados...",
+      "noVMs": "No hay invitados disponibles",
+      "noTags": "No se han encontrado etiquetas en los invitados de origen",
+      "tagGuestCount": "{count, plural, one {# invitado} other {# invitados}}",
+      "tagsSelectedSummary": "{tags} etiqueta(s) seleccionada(s), {count} invitados coinciden actualmente",
+      "selectedCount": "{count} invitado(s) seleccionado(s)",
       "targetCluster": "Clúster destino",
       "targetPool": "Pool destino",
       "selectCluster": "Selecciona un clúster",
@@ -7539,7 +7577,7 @@
       "rateLimit": "Límite de tasa",
       "rateLimitHelp": "0 = ilimitado",
       "onlineMode": "Modo online",
-      "onlineModeDesc": "Replicar mientras la VM está en ejecución (puede afectar al rendimiento)",
+      "onlineModeDesc": "Replicar mientras el invitado está en ejecución (puede afectar al rendimiento)",
       "create": "Crear trabajo",
       "sshCheckTitle": "Conectividad SSH",
       "sshChecking": "Comprobando conectividad SSH directa entre clústeres...",
@@ -7554,9 +7592,9 @@
       "retentionTarget": "Conservar en destino (DR)",
       "retentionTargetHelp": "Más snapshots en el lado DR significa más puntos de restauración, a costa de la capacidad de almacenamiento.",
       "vmidPrefix": "Prefijo VMID",
-      "vmidPrefixHelp": "Prefijo añadido a los IDs de VM en el clúster destino (p. ej., prefijo 9 + VM 100 = 9100). Déjalo vacío o en 0 para conservar el mismo VMID.",
+      "vmidPrefixHelp": "Prefijo añadido a los ID de invitado en el clúster destino (p. ej., prefijo 9 + invitado 100 = 9100). Déjalo vacío o en 0 para conservar el mismo VMID.",
       "replicaName": "Nombre de la réplica",
-      "replicaNameHelp": "Prefijo y sufijo añadidos al nombre de la VM replicada en el clúster de destino, para que una réplica de DR nunca se confunda con la producción. Déjalo vacío para conservar el nombre de origen. Solo letras, dígitos y guiones.",
+      "replicaNameHelp": "Prefijo y sufijo añadidos al nombre del invitado replicado en el clúster de destino, para que una réplica de DR nunca se confunda con la producción. Déjalo vacío para conservar el nombre de origen. Solo letras, dígitos y guiones.",
       "replicaNamePrefix": "Prefijo",
       "replicaNameSuffix": "Sufijo",
       "replicaNameError": {
@@ -7574,11 +7612,12 @@
       "targetStorage": "Almacenamiento de destino",
       "selectStorage": "Seleccionar almacenamiento y nodo",
       "targetNode": "Nodo de destino",
-      "zfsNodeHint": "ZFS es local al nodo: las réplicas residen en este nodo y las VM de DR se inician allí.",
-      "vmMixedStorage": "Esta VM tiene discos fuera de ZFS y no se puede replicar con ZFS.",
+      "zfsNodeHint": "ZFS es local al nodo: las réplicas residen en este nodo y los invitados de DR se inician allí.",
+      "vmMixedStorage": "Este invitado tiene discos fuera de ZFS y no se puede replicar con ZFS.",
       "vmMixedStorageWarn": "Solo se replicarán los discos Ceph RBD; se omitirán los demás discos.",
       "vmAlreadyReplicated": "Ya replicada por {job}",
-      "vmUnsupportedDisk": "Esta VM tiene una referencia de disco no compatible, como un disco passthrough.",
+      "vmUnsupportedDisk": "Este invitado tiene un disco que no se puede replicar, como un disco passthrough o un volumen de contenedor fuera del almacenamiento replicado.",
+      "ctUnsupportedMount": "Este contenedor tiene un punto de montaje bind o de dispositivo y no se puede replicar.",
       "sshChecks": "Conexiones SSH entre nodos",
       "createFailed": "No se pudo crear la tarea de replicación: {error}"
     },
@@ -7649,7 +7688,8 @@
       "blocked": {
         "noDisk": "sin disco {engine}",
         "unsupported": "disco no compatible",
-        "mixed": "discos fuera de {engine}"
+        "mixed": "discos fuera de {engine}",
+        "mount": "montaje bind o de dispositivo"
       }
     },
     "createPlan": {
@@ -7657,26 +7697,26 @@
       "editTitle": "Editar el plan de recuperación",
       "name": "Nombre del plan",
       "description": "Descripción",
-      "selectReplicatedVMs": "Seleccionar VMs replicadas",
-      "noReplicatedVMs": "No se encontraron VMs replicadas. Crea primero un trabajo de replicación.",
+      "selectReplicatedVMs": "Seleccionar invitados replicados",
+      "noReplicatedVMs": "No se encontraron invitados replicados. Crea primero un trabajo de replicación.",
       "assignVMs": "Orden de arranque y niveles",
       "create": "Crear plan",
       "vmInOtherPlans": "También en el plan: {plans}"
     },
     "failover": {
       "testTitle": "Probar failover",
-      "testDescription": "Esto realizará una prueba de failover no destructiva. Las VMs se iniciarán en el sitio DR sin afectar al sitio primario.",
+      "testDescription": "Esto realizará una prueba de failover no destructiva. Los invitados se iniciarán en el sitio DR sin afectar al sitio primario.",
       "failoverTitle": "Ejecutar failover",
-      "failoverDescription": "ADVERTENCIA: Esto hará failover de todas las VMs de este plan al sitio DR. Las VMs del sitio primario se detendrán.",
+      "failoverDescription": "ADVERTENCIA: Esto hará failover de todos los invitados de este plan al sitio DR. Los invitados del sitio primario se detendrán.",
       "failbackTitle": "Ejecutar failback",
-      "failbackDescription": "ADVERTENCIA: Esto hará failback de todas las VMs al sitio primario. Las VMs del sitio DR se detendrán y los datos se sincronizarán.",
+      "failbackDescription": "ADVERTENCIA: Esto hará failback de todos los invitados al sitio primario. Los invitados del sitio DR se detendrán y los datos se sincronizarán.",
       "typeToConfirm": "Escribe \"{name}\" para confirmar esta operación:",
       "inProgress": "Operación en curso...",
       "networkIsolated": "Red aislada",
       "networkIsolation": "Aislamiento de red",
-      "networkIsolationHelp": "Las VMs DR arrancan con todas las interfaces de red desactivadas. Desactiva esta opción para probar con las interfaces conectadas a los bridges de destino asignados.",
+      "networkIsolationHelp": "Los invitados DR arrancan con todas las interfaces de red desactivadas. Desactiva esta opción para probar con las interfaces conectadas a los bridges de destino asignados.",
       "networkConnected": "Red conectada",
-      "networkConnectedWarning": "Las VMs DR arrancarán con sus direcciones de producción en los bridges de destino asignados. Ejecuta esto solo si el sitio DR no está conectado a producción, de lo contrario las direcciones entrarán en conflicto.",
+      "networkConnectedWarning": "Los invitados DR arrancarán con sus direcciones de producción en los bridges de destino asignados. Ejecuta esto solo si el sitio DR no está conectado a producción, de lo contrario las direcciones entrarán en conflicto.",
       "screenshotDelayLabel": "Retraso de la captura de arranque",
       "screenshotDelayHelp": "Tiempo de espera antes de capturar cada consola, para que un invitado lento alcance su pantalla de inicio de sesión. Por defecto {seconds} s.",
       "screenshotDelayInvalid": "Introduce un número entero de segundos, entre {min} y {max}.",
@@ -7693,26 +7733,26 @@
       "stopped": "detenida",
       "disksRolledBack": "disco(s) RBD revertido(s)",
       "jobsResumed": "trabajo(s) de replicación reanudado(s)",
-      "testActiveBanner": "Un failover de prueba iniciado el {date} está esperando limpieza. Las VMs de prueba pueden seguir ejecutándose en el sitio DR.",
+      "testActiveBanner": "Un failover de prueba iniciado el {date} está esperando limpieza. Los invitados de prueba pueden seguir ejecutándose en el sitio DR.",
       "testConflict": "Ya hay un failover de prueba activo para este plan. Límpialo primero.",
       "restorePoint": "Punto de restauración",
       "restorePointLatest": "Más reciente (predeterminado)",
       "restorePointChoose": "Elegir el punto de restauración",
-      "restorePointsHelp": "Cada VM arrancará desde el snapshot replicado seleccionado.",
+      "restorePointsHelp": "Cada invitado arrancará desde el snapshot replicado seleccionado.",
       "restorePointsNone": "Sin puntos de restauración",
       "restorePointsLoadFailed": "No se pudieron cargar los puntos de restauración, se usará el último estado replicado.",
-      "restorePointRebaseWarning": "Hacer failover a un punto de restauración más antiguo elimina permanentemente los snapshots DR más recientes de esa VM.",
+      "restorePointRebaseWarning": "Hacer failover a un punto de restauración más antiguo elimina permanentemente los snapshots DR más recientes de ese invitado.",
       "step": {
-        "fencing": "Deteniendo la VM de origen",
+        "fencing": "Deteniendo el invitado de origen",
         "restoring": "Restaurando al punto de restauración elegido",
         "starting": "Iniciando en el sitio DR",
-        "fencing_dr": "Deteniendo la VM DR",
+        "fencing_dr": "Deteniendo el invitado DR",
         "final_sync": "Aplicando el delta final",
         "starting_source": "Iniciando en el sitio de origen",
         "reprotect": "Reprotegiendo"
       },
       "completeTitle": "Failover completado",
-      "completeVMs": "VM ahora activas en el sitio DR",
+      "completeVMs": "Invitados ahora activos en el sitio DR",
       "completeLocked": "La replicación está bloqueada y el plan está conmutado — el failback lo devolverá.",
       "clonesDestroyed": "Clones eliminados, configuración restaurada",
       "testActiveConflict": "Hay una prueba de conmutación activa. Ejecute la limpieza antes de iniciar esta operación.",
@@ -7722,16 +7762,16 @@
       "phase1Title": "Replicación inversa en curso",
       "colLastSync": "Última sincronización inversa",
       "colTransferred": "Transferido",
-      "phase1Help": "La replicación inversa se ejecuta mientras las VM DR siguen en línea. Inicie el cutover cuando la última sincronización sea lo bastante reciente.",
+      "phase1Help": "La replicación inversa se ejecuta mientras los invitados DR siguen en línea. Inicie el cutover cuando la última sincronización sea lo bastante reciente.",
       "neverSynced": "Aún sin sincronización inversa",
       "passFailed": "Última pasada fallida, reintento automático",
-      "cutoverNotReady": "Esperando la primera sincronización inversa de cada VM",
+      "cutoverNotReady": "Esperando la primera sincronización inversa de cada invitado",
       "cutover": "Cutover",
-      "cutoverConfirm": "¿Detener las VM DR, aplicar el delta final e iniciar las VM de origen?",
+      "cutoverConfirm": "¿Detener los invitados DR, aplicar el delta final e iniciar los invitados de origen?",
       "cancelFailback": "Cancelar el failback",
-      "cancelConfirm": "¿Detener la replicación inversa y devolver el plan a failed over? No se modifica nada en las VM.",
+      "cancelConfirm": "¿Detener la replicación inversa y devolver el plan a failed over? No se modifica nada en los invitados.",
       "completeTitle": "Failback completado",
-      "completeReprotected": "Las VM de origen están en ejecución y la replicación vuelve a protegerlas en la dirección original.",
+      "completeReprotected": "Los invitados de origen están en ejecución y la replicación vuelve a protegerlos en la dirección original.",
       "pass": {
         "aligning": "Alineando la VM de origen con la última instantánea común a ambos sitios",
         "transferring": "Enviando el disco {disk} de {disks}",
@@ -7742,19 +7782,21 @@
     "screenshots": {
       "view": "Ver la captura de arranque",
       "capturedAt": "Capturada a las",
-      "stepBoot": "Iniciando las VM",
+      "stepBoot": "Iniciando los invitados",
       "stepStabilize": "Estabilizando los invitados",
       "stepCapture": "Capturando pantallas de arranque"
     },
     "emergencyDR": {
       "title": "DR de emergencia",
-      "noVMs": "No hay VMs listas para DR",
+      "noVMs": "No hay invitados listos para DR",
       "noVMsDesc": "Configura trabajos de replicación para activar la recuperación ante desastres de emergencia.",
-      "drReadyVMs": "VMs listas para DR",
+      "drReadyVMs": "Invitados listos para DR",
+      "guestCount": "{count, plural, one {# invitado} other {# invitados}}",
+      "startingInBackground": "El invitado se está iniciando en segundo plano. Su estado se actualizará en un momento.",
       "inPlans": "en planes",
       "standalone": "independientes",
       "replicationHealth": "Salud de replicación",
-      "vmName": "Nombre de VM",
+      "vmName": "Nombre del invitado",
       "sourceVMID": "VMID origen",
       "drVMID": "VMID DR",
       "replicaState": "Réplica",
@@ -7766,12 +7808,12 @@
       "rpo": "RPO",
       "tier": "Nivel",
       "actions": "Acciones",
-      "startVM": "Iniciar VM en sitio DR",
+      "startVM": "Iniciar invitado en sitio DR",
       "startVMAlreadyStarted": "La réplica ya está iniciada",
-      "stopVM": "Detener VM en sitio DR",
+      "stopVM": "Detener invitado en sitio DR",
       "stopVMAlreadyStopped": "La réplica ya está detenida",
       "emergencyFailover": "Failover de emergencia",
-      "standaloneTitle": "VMs independientes",
+      "standaloneTitle": "Invitados independientes",
       "vmStarted": "{name} (VMID {vmid}) iniciada en el sitio DR",
       "stopVMTitle": "¿Detener {name} en el sitio DR?",
       "stopVMBody": "La réplica DR (VMID {vmid}) se apaga. Su trabajo de replicación sigue en pausa salvo que lo reanude a continuación.",
@@ -7789,26 +7831,34 @@
       "restorePointKeepsNewer": "La réplica arranca desde ese snapshot y se conservan los puntos de restauración más recientes: detenerla y reanudar la replicación devuelve la imagen al más reciente.",
       "startReplica": "Iniciar la réplica en el sitio DR (prueba, no un failover)",
       "stopReplica": "Detener la réplica en el sitio DR",
-      "failoverVM": "Failover de esta VM",
-      "failbackVM": "Failback de esta VM",
-      "openGuestFailback": "Abrir el failback de esta VM",
+      "failoverVM": "Failover de este invitado",
+      "failbackVM": "Failback de este invitado",
+      "openGuestFailback": "Abrir el failback de este invitado",
       "guestFailingOver": "Failover en curso",
       "guestFailedOver": "Conmutada: la producción se ejecuta en el sitio DR",
       "guestFailingBack": "Volviendo al sitio de origen",
-      "guestActionsLocked": "Esta VM está conmutada: la réplica es la producción. Use su failback.",
-      "guestBusy": "Una ejecución está actuando sobre esta VM",
+      "guestActionsLocked": "Este invitado está conmutado: la réplica es la producción. Use su failback.",
+      "guestBusy": "Una ejecución está actuando sobre este invitado",
       "planBusyForGuest": "El plan está ocupado: espere a que termine su ejecución",
       "planGuestsOver": "{over, plural, one {# de {total} invitados conmutado} other {# de {total} invitados conmutados}}",
-      "planFailbackPartial": "Devuelve al sitio de origen cada invitado conmutado de este plan"
+      "planFailbackPartial": "Devuelve al sitio de origen cada invitado conmutado de este plan",
+      "colGuest": "Plan / invitado",
+      "colVmid": "VMID",
+      "replicasStarted": "{started}/{total} iniciados",
+      "oldestSyncHint": "Última sincronización más antigua entre los invitados del plan",
+      "planActions": "Acciones del plan",
+      "expandPlan": "Mostrar invitados",
+      "collapsePlan": "Ocultar invitados",
+      "oldestSyncHintStandalone": "Última sincronización más antigua entre los invitados independientes"
     },
     "simulation": {
       "title": "Simulación de fallo de nodo",
-      "subtitle": "Haz clic en los nodos para simular un fallo y ver cómo se redistribuyen las VMs",
+      "subtitle": "Haz clic en los nodos para simular un fallo y ver cómo se redistribuyen los invitados",
       "selectCluster": "Selecciona un clúster",
       "hosts": "Hosts",
       "avgCpu": "CPU media",
       "avgMemory": "Memoria media",
-      "vmsAssigned": "VMs",
+      "vmsAssigned": "Invitados",
       "clickToFail": "Haz clic para simular fallo",
       "clickToReactivate": "Haz clic para reactivar",
       "failed": "FALLIDO",
@@ -7822,7 +7872,7 @@
       "healthScore": "Puntuación de salud",
       "before": "Antes",
       "after": "Después (proyectado)",
-      "affectedVms": "VMs afectadas",
+      "affectedVms": "Invitados afectados",
       "vmid": "VMID",
       "vmName": "Nombre",
       "vcpus": "vCPUs",
@@ -7857,20 +7907,20 @@
     "discoveryLoading": "Detectando almacenamiento de replicación…",
     "guestDR": {
       "failoverTitle": "Failover de {name} al sitio DR",
-      "failoverDescription": "Failover de producción de una sola VM. Su origen se detiene y su réplica (VMID {vmid}) toma el relevo en el sitio DR, descartando los puntos de restauración más recientes. La replicación de esta VM se detiene hasta su failback.",
+      "failoverDescription": "Failover de producción de un solo invitado. Su origen se detiene y su réplica (VMID {vmid}) toma el relevo en el sitio DR, descartando los puntos de restauración más recientes. La replicación de este invitado se detiene hasta su failback.",
       "failoverSiblings": "{count, plural, =0 {Ningún otro invitado del plan se ve afectado.} one {El otro invitado del plan sigue replicando.} other {Los # otros invitados del plan siguen replicando.}}",
       "typeToConfirm": "Escriba {name} para confirmar",
-      "confirmFailover": "Failover de esta VM",
+      "confirmFailover": "Failover de este invitado",
       "inProgress": "Failover en curso",
       "failoverDone": "{name} se ejecuta en el sitio DR como VMID {vmid}. Su replicación queda en espera hasta su failback.",
       "failoverFailed": "El failover de {name} no se completó. Su origen está detenido: use el failback para traerla de vuelta.",
-      "failoverUntouched": "El failover de {name} se detuvo antes de cualquier cambio: la VM sigue replicando.",
+      "failoverUntouched": "El failover de {name} se detuvo antes de cualquier cambio: el invitado sigue replicando.",
       "failbackTitle": "Failback de {name} al sitio de origen",
-      "failbackDescription": "La replicación inversa copia al origen lo que {name} escribió en el sitio DR, con la réplica en línea. Lance el cutover cuando la última sincronización inversa sea suficientemente reciente: la réplica se detiene, se aplica el último delta y la VM de origen arranca.",
+      "failbackDescription": "La replicación inversa copia al origen lo que {name} escribió en el sitio DR, con la réplica en línea. Lance el cutover cuando la última sincronización inversa sea suficientemente reciente: la réplica se detiene, se aplica el último delta y el invitado de origen arranca.",
       "startFailback": "Iniciar failback",
       "cutoverInProgress": "Cutover en curso",
-      "cutoverConfirm": "¿Detener la réplica de {name}, aplicar el último delta y arrancar la VM de origen?",
-      "cancelConfirm": "¿Detener la replicación inversa de {name} y dejarla conmutada? No se cambia nada en las VM.",
+      "cutoverConfirm": "¿Detener la réplica de {name}, aplicar el último delta y arrancar el invitado de origen?",
+      "cancelConfirm": "¿Detener la replicación inversa de {name} y dejarlo conmutado? No se cambia nada en los invitados.",
       "failbackDone": "{name} vuelve a ejecutarse en el sitio de origen y la replicación la protege en la dirección original.",
       "cutoverFailed": "El cutover de {name} falló. La replicación inversa continúa: corrija la causa y vuelva a lanzar el cutover.",
       "flowFrom": "Se ejecuta en el sitio DR",
@@ -8158,6 +8208,16 @@
         "failed": "Fallido"
       },
       "loadFailed": "No se pudieron cargar los despliegues: {error}"
+    },
+    "customCloudInitFile": {
+      "file": "Archivo cloud-init personalizado",
+      "slot": "Uso del archivo",
+      "slotVendor": "Se añade a la configuración generada (usuario, claves SSH y contraseña se mantienen)",
+      "slotUser": "Sustituye la configuración generada",
+      "help": "Un archivo que un administrador colocó en un almacenamiento con el tipo de contenido Snippets, p. ej. local:snippets/base.yaml. ProxCenter no lo escribe.",
+      "invalid": "Formato esperado: almacenamiento:snippets/archivo, p. ej. local:snippets/base.yaml",
+      "missingOnNode": "Este archivo no está en el nodo de destino: el despliegue será rechazado.",
+      "noneOnNode": "No hay archivos snippet en este nodo."
     }
   },
   "console": {
@@ -8176,6 +8236,18 @@
     "loadingConsole": "Cargando consola...",
     "serialConsole": "Consola serie",
     "noGraphicalPreview": "Sin vista previa gráfica"
+  },
+  "consoleWindows": {
+    "bar": "Consolas abiertas",
+    "overview": "Mostrar todas las consolas",
+    "minimize": "Minimizar",
+    "maximize": "Maximizar",
+    "restore": "Restaurar",
+    "openInTab": "Abrir en una ventana nueva",
+    "close": "Cerrar",
+    "reconnect": "Desconectada, haga clic para reconectar",
+    "closeAll": "Cerrar todas las consolas",
+    "demoScreen": "Consola simulada (modo demo)"
   },
   "errors": {
     "serverError": "Error del servidor",
@@ -8561,7 +8633,6 @@
           "storage": "Almacenamiento de destino",
           "vmid": "VMID",
           "targetResources": "Capacidad de destino",
-          "guestType": "Tipo de huésped",
           "sourceVm": "VM de origen",
           "allClear": "Requisitos previos",
           "actionFailed": "Acción fallida",
@@ -8572,7 +8643,10 @@
           "ssh": "SSH",
           "portability": "Portabilidad",
           "cdrom": "CD-ROM",
-          "pool": "Pool"
+          "pool": "Pool",
+          "vdc": "vDC",
+          "backupJobs": "Trabajos de copia de seguridad",
+          "deleteSource": "Eliminación del origen"
         },
         "siteRecoveryShared": "Cubierto por la tarea de replicación \"{name}\", que también incluye {count} huésped(es) más",
         "siteRecoveryOnly": "Cubierto por la tarea de replicación \"{name}\"",
@@ -8580,7 +8654,6 @@
         "siteRecoveryHintShared": "La tarea también replica {vmids}; si la elimina, también se detendrá la replicación de esos huéspedes. Después de la migración, elimine este huésped de la tarea o cambie el destino de la tarea.",
         "siteRecoveryHintTag": "La tarea selecciona los huéspedes por etiqueta, por lo que este huésped dejará de coincidir silenciosamente cuando salga del clúster. Después de la migración, elimínelo de la tarea o cambie el destino de la tarea.",
         "detail": {
-          "guestType": "Solo máquinas virtuales QEMU",
           "sourceVm": "No se pudo leer la configuración",
           "haRules": "{count} regla(s), no se recrean en el destino",
           "checkFailed": "No se pudo verificar",
@@ -8609,14 +8682,16 @@
           "isoDetached": "{isos} será expulsado",
           "poolNotCarried": "sale del pool {pool}, ninguno en el destino",
           "vmidReusable": "{vmid} vuelve a quedar libre en el clúster de origen, que asigna los nuevos ID de {lower} a {last}",
-          "storageFormat": "los discos {sourceType} no se pueden copiar en frío a {targetType} ({storage})"
+          "storageFormat": "los discos {sourceType} no se pueden copiar en frío a {targetType} ({storage})",
+          "storageNoRootdir": "{storage} no puede almacenar contenedores",
+          "containerInVdc": "en el vDC {vdc}: solo las máquinas virtuales se unen al vDC en el destino",
+          "containerRestart": "detenido, copiado ({size} GiB) y luego iniciado en el destino",
+          "backupJobsKept": "al token de origen le falta Sys.Modify: el VMID permanece en los trabajos de copia de seguridad",
+          "deleteNotAllowed": "no tiene {permission} sobre este invitado: desmarque la eliminación del origen"
         }
       },
       "storage": "Almacenamiento",
       "tabLabel": "Migración entre clústeres",
-      "source": "ORIGEN",
-      "lxcNotSupported": "Los contenedores LXC no son compatibles",
-      "lxcNotSupportedDesc": "La migración entre clústeres actualmente solo funciona con máquinas virtuales QEMU/KVM. Para contenedores LXC, considere usar backup/restore o migración manual.",
       "haNotSupported": "La VM gestionada por HA no se puede migrar entre clústeres",
       "haNotSupportedDesc": "Esta VM está gestionada por High Availability (HA)",
       "haInGroup": "en el grupo \"{group}\"",
@@ -8639,9 +8714,8 @@
       "useNextFreeVmid": "Usar el siguiente ID libre",
       "bandwidthLimit": "Límite de ancho de banda (KiB/s)",
       "bandwidthLimitHelp": "Dejar vacío para ilimitado",
-      "deleteSourceVm": "Eliminar VM de origen después de la migración",
-      "deleteSourceVmDesc": "De forma predeterminada, la VM de origen se conserva en estado detenido",
-      "deleteSourceRequiresSsh": "Requiere que SSH esté habilitado en la conexión de origen para desbloquear y eliminar la VM después de la migración",
+      "deleteSourceVm": "Eliminar el origen después de la migración",
+      "deleteSourceVmDesc": "De forma predeterminada, el origen se conserva detenido",
       "liveMigration": "Migración en vivo (online)",
       "liveMigrationDesc": "La VM seguirá ejecutándose durante la migración (tiempo de inactividad mínimo)",
       "vmStopped": "La VM está detenida - se usará migración offline",
@@ -8652,8 +8726,8 @@
       "disks": "{count} disco ({size} GiB)",
       "disksPlural": "{count} discos ({size} GiB)",
       "sshNotEnabled": "SSH no habilitado en la conexión de origen",
-      "sshNotEnabledDesc": "La VM de origen permanecerá bloqueada (lock: migrate) después de la migración. Tendrá que desbloquearla manualmente:",
-      "sshUnlockCommand": "qm unlock {vmid}",
+      "sshNotEnabledDesc": "El origen queda bloqueado (lock: migrate) después de la migración, salvo que lo elimine con la migración. Para desbloquearlo manualmente:",
+      "sshUnlockCommand": "{tool} unlock {vmid}",
       "handover": {
         "label": "Sin copia (almacenamiento compartido)",
         "reasonSshSource": "SSH debe estar activado en la conexión de origen",
@@ -8666,7 +8740,10 @@
         "submit": "Mover sin copia",
         "shutdown": "Apagar",
         "startFailed": "Movido sin copia, pero no se inició en el destino: {error}"
-      }
+      },
+      "deleteSourceByTask": "Sin SSH, Proxmox elimina el origen por sí mismo y luego ProxCenter quita sus entradas de pool, ACL, firewall y trabajos de copia de seguridad",
+      "ctStopped": "El contenedor está detenido: se copia y sigue detenido",
+      "sourceDisks": "{count, plural, one {# disco} other {# discos}}, {size, number} GiB"
     },
     "confirmRemoveHardwareTitle": "Eliminar hardware",
     "confirmDeleteHardware": "¿Seguro que quiere eliminar el hardware {id}? Esta acción no se puede deshacer.",
@@ -9269,6 +9346,8 @@
       "familyNone": "Ninguno",
       "familiesCount": "{count} tipos",
       "unavailableHistory": "Archivo no disponible para {nodes}: sus tareas vienen de la copia que guarda ProxCenter",
+      "searchVdc": "Buscar tipo, invitado, usuario",
+      "unavailableVdc": "No se pudo leer una parte del archivo: este historial puede estar incompleto",
       "fromHistory": "De la copia que guarda ProxCenter: el nodo no respondió",
       "retentionTitle": "Retención del historial de tareas",
       "retentionInfo": "ProxCenter guarda su copia de las tareas durante {days} días",
@@ -9642,7 +9721,7 @@
     "helpResourceWeightsDesc": "Establezca 0 para ignorar un recurso. Establezca 2 para prioridad máxima. Por ejemplo, Memoria=1 CPU=0.3 Almacenamiento=0 significa que DRS se centra principalmente en el equilibrio de memoria.",
     "excludedFromDRS": "Excluido de DRS",
     "placementConstraints": "Ubicación de los invitados",
-    "placementConstraintsDesc": "Algunos invitados tienen menos destinos que otros: un puente, una VNet SDN o un almacenamiento que usan solo existe en parte de los nodos. Un clúster heterogéneo es una forma válida y no necesita corregirse; la carga se equilibra dentro de cada grupo de nodos, y solo un invitado sin otro nodo merece atención.",
+    "placementConstraintsDesc": "Algunos invitados tienen menos destinos que otros: un puente, una VNet SDN o un almacenamiento que usan solo existe en parte de los nodos, o una regla HA de Proxmox los mantiene en algunos nodos. Un clúster heterogéneo es una forma válida y no necesita corregirse; la carga se equilibra dentro de cada grupo de nodos, y solo un invitado sin otro nodo merece atención.",
     "balancingDomainsTitle": "Dominios de equilibrado",
     "domainGuests": "{count, plural, one {# invitado} other {# invitados}}",
     "domainSpread": "diferencia {value} pts",
@@ -9726,8 +9805,15 @@
     "pinnedReasons": {
       "noTarget": "Ningún otro nodo ofrece la red o el almacenamiento de este invitado",
       "network": "Red {resource} no disponible en el nodo {node}",
-      "storage": "Almacenamiento {resource} no disponible en el nodo {node}"
-    }
+      "storage": "Almacenamiento {resource} no disponible en el nodo {node}",
+      "haRule": "La regla HA de Proxmox {resource} mantiene este invitado fuera del nodo {node}"
+    },
+    "typeNodeAntiAffinity": "Exclusión de nodo",
+    "sourceProxmoxHa": "Proxmox HA",
+    "rulesFromProxmoxHa": "<strong>{count}</strong> regla(s) provienen de Proxmox VE HA: DRS nunca propone un movimiento que prohíban. Se editan en Proxmox VE.",
+    "limitHaRuleShort": "Regla HA {resource}",
+    "limitHaRule": "la regla HA de Proxmox {resource} permite {nodes}",
+    "placementConstrainedHa": "Reglas HA"
   },
   "usersPage": {
     "currentRoles": "Roles actuales",
@@ -12507,9 +12593,53 @@
         "type": "Tipo",
         "nodes": "Nodos",
         "mtu": "MTU",
-        "ipam": "IPAM"
+        "ipam": "IPAM",
+        "state": "Estado",
+        "nodeState": "En los nodos"
       },
-      "empty": "No hay zonas SDN configuradas"
+      "empty": "No hay zonas SDN configuradas",
+      "add": "Añadir zona",
+      "allNodes": "Todos los nodos",
+      "nodeStateOk": "{count, plural, one {Activa en # nodo} other {Activa en # nodos}}",
+      "nodeStatus": {
+        "pending": "sin aplicar",
+        "error": "error"
+      },
+      "managed": {
+        "vdc": "Gestionada por el vDC {name}: modifíquela desde el vDC",
+        "vlanPool": "Lleva las redes VLAN de los vDC en {name}: gestionada por ProxCenter",
+        "evpn": "Zona EVPN compartida {name}: modifíquela en Ajustes > Centros de datos virtuales > Zonas EVPN",
+        "sharedUplink": "Uplink compartido del vDC {name}"
+      },
+      "notEditableType": "Este tipo de zona se gestiona en Proxmox",
+      "pendingDelete": "Eliminación pendiente: aplique para completarla",
+      "deleteTitle": "Eliminar la zona",
+      "deleteConfirm": "¿Eliminar la zona «{zone}»? La eliminación queda pendiente y llega a los nodos en el próximo Aplicar. Proxmox la rechaza mientras una VNet use la zona.",
+      "dialog": {
+        "createTitle": "Añadir una zona SDN",
+        "editTitle": "Editar la zona {zone}",
+        "id": "ID de zona",
+        "idHint": "De 2 a 8 letras minúsculas o cifras",
+        "type": "Tipo",
+        "nodes": "Nodos",
+        "allNodes": "Todos los nodos",
+        "mtu": "MTU",
+        "mtuDefault": "Valor predeterminado de Proxmox",
+        "ipam": "IPAM",
+        "ipamNone": "Ninguno",
+        "dhcp": "DHCP (dnsmasq)",
+        "dhcpNeedsIpam": "El DHCP necesita un IPAM",
+        "bridge": "Bridge",
+        "bridgeNotVlanAware": "Este bridge no es VLAN aware: el tráfico etiquetado puede no pasar",
+        "vlanAware": "VLAN aware",
+        "notVlanAware": "no VLAN aware",
+        "peers": "Pares",
+        "peersHint": "Extremos VXLAN, separados por comas",
+        "peersFromNodes": "Nodos del clúster",
+        "optionsFailed": "No se pudieron leer los nodos y los bridges: {error}",
+        "stagedNotice": "El cambio queda pendiente en Proxmox y llega a los nodos en el próximo Aplicar.",
+        "nodesHint": "Déjelo vacío para todos los nodos del clúster"
+      }
     },
     "vnets": {
       "title": "VNets",
@@ -12521,7 +12651,21 @@
         "vlanAware": "Compatible con VLAN",
         "state": "Estado"
       },
-      "empty": "No hay VNets configuradas"
+      "empty": "No hay VNets configuradas",
+      "add": "Añadir VNet",
+      "deleteTitle": "Eliminar la VNet",
+      "deleteConfirm": "¿Eliminar la VNet «{vnet}»? La eliminación queda pendiente y llega a los nodos en el próximo Aplicar. Proxmox la rechaza mientras la VNet tenga subredes o invitados.",
+      "dialog": {
+        "createTitle": "Añadir una VNet",
+        "editTitle": "Editar la VNet {vnet}",
+        "id": "ID de VNet",
+        "zone": "Zona",
+        "alias": "Alias",
+        "vlanId": "ID de VLAN",
+        "vni": "VNI",
+        "vlanAware": "VLAN aware",
+        "noZone": "Añada primero una zona: las zonas que gestiona ProxCenter no admiten VNets desde aquí."
+      }
     },
     "options": {
       "controllers": {
@@ -12600,7 +12744,9 @@
       "loadFailed": "Error al cargar: {error}"
     },
     "banner": {
-      "pending": "Existen cambios SDN sin aplicar. Haz clic en Aplicar para confirmarlos en la red."
+      "pending": "Existen cambios SDN sin aplicar. Haz clic en Aplicar para confirmarlos en la red.",
+      "nodesPending": "Configuración SDN no aplicada en {nodes}. Aplicar la envía a todos los nodos.",
+      "nodesError": "Configuración SDN con error en {nodes}. Compruebe que /etc/network/interfaces de esos nodos termina con source /etc/network/interfaces.d/* y vuelva a aplicar."
     },
     "apply": {
       "button": "Aplicar",
@@ -12613,12 +12759,46 @@
       "toast": {
         "applying": "Aplicando configuración SDN...",
         "success": "Configuración SDN aplicada",
-        "failed": "Error al aplicar: {error}"
+        "failed": "Error al aplicar: {error}",
+        "successNodes": "Configuración SDN aplicada en todos los nodos ({count})",
+        "nodesPending": "Configuración SDN aplicada, pero {nodes} siguen con la anterior",
+        "nodesError": "Configuración SDN aplicada, pero falló en {nodes}"
       },
       "tooltip": {
         "noPending": "No hay cambios pendientes",
         "noPermission": "Requiere permiso connection.manage"
+      },
+      "progress": {
+        "label": "Progreso de la aplicación SDN",
+        "waiting": "esperando a {nodes}",
+        "starting": "Iniciando la aplicación SDN…",
+        "reloading": "Recargando la red en {node} ({index} de {total})",
+        "confirming": "Comprobando los nodos: {done} de {total} al día"
       }
+    },
+    "state": {
+      "new": "Nuevo",
+      "changed": "Modificado",
+      "deleted": "Eliminado"
+    },
+    "subnets": {
+      "button": "Subredes",
+      "title": "Subredes de {vnet}",
+      "empty": "Esta VNet no tiene subredes.",
+      "add": "Añadir subred",
+      "addTitle": "Nueva subred",
+      "editTitle": "Editar la subred {cidr}",
+      "cidr": "CIDR",
+      "gateway": "Puerta de enlace",
+      "dhcpRanges": "Rangos DHCP",
+      "dhcpRangesHint": "Un rango por línea, primera-última dirección",
+      "dnsPrefix": "Prefijo de zona DNS",
+      "gatewayValue": "puerta de enlace {gateway}",
+      "dhcpValue": "DHCP {ranges}",
+      "dnsValue": "DNS {prefix}",
+      "notice": "Los cambios quedan pendientes en Proxmox y llegan a los nodos en el próximo Aplicar. Los rangos DHCP se sirven cuando la zona ejecuta DHCP.",
+      "deleteTitle": "Eliminar la subred",
+      "deleteConfirm": "¿Eliminar la subred {cidr}? La eliminación queda pendiente y llega a los nodos en el próximo Aplicar."
     }
   },
   "twoFactor": {
@@ -12895,6 +13075,49 @@
     "deletedCaption": "vDC eliminado, muestras conservadas {days} días tras su toma",
     "emptyDeleted": "No hay muestras de este vDC en este periodo.",
     "dialogTitleDeleted": "Historial de uso: {name} (eliminado)"
+  },
+  "vdcShowback": {
+    "tabLabel": "Showback",
+    "title": "Showback",
+    "subtitle": "Lo que costó cada vDC en el mes: las vCPU, RAM, discos e invitados que tiene asignados, valorados con la tabla de abajo. Calculado desde el historial de uso, nunca desde Proxmox.",
+    "month": "Mes",
+    "exportFocus": "Exportar FOCUS",
+    "exportCsv": "Exportar CSV",
+    "unpriced": "Sin precio para {resources}: excluido de los costes. Indique un precio en la tabla de abajo.",
+    "empty": "No hay uso de vDC registrado para este mes.",
+    "vdc": "vDC",
+    "tenant": "Inquilino",
+    "total": "Total",
+    "sku": {
+      "vcpu": "vCPU",
+      "ram": "RAM",
+      "storage": "Disco",
+      "vm": "Invitados"
+    },
+    "apiHint": "Las herramientas FinOps (Finout, Cloudability, Power BI) leen FOCUS 1.4 tal cual. Para un archivo diario: GET /api/v1/admin/showback/export?date=AAAA-MM-DD con un token pxc_ con el alcance reports:read.",
+    "rate": {
+      "vcpuHour": "vCPU / hora",
+      "ramGibHour": "GiB RAM / hora",
+      "storageGibMonth": "GiB disco / mes",
+      "vmHour": "Invitado / hora"
+    },
+    "inherit": "Precio de la tabla",
+    "notPriced": "Sin precio",
+    "gridTitle": "Tabla de precios",
+    "gridSubtitle": "Los precios que valoran el historial de uso. Un cambio se aplica enseguida a todos los informes y exportaciones, meses pasados incluidos.",
+    "saved": "Tabla de precios guardada.",
+    "currency": "Moneda",
+    "providerName": "Nombre del emisor",
+    "providerNameHelp": "Quién presenta o factura los costes, escrito en cada línea exportada.",
+    "gridRates": "Precios por defecto",
+    "ratesHelp": "Un precio vacío excluye el recurso. Un mes cuenta 730 horas.",
+    "storageRates": "Precio del disco por almacenamiento",
+    "storage": "Almacenamiento",
+    "addStorageRate": "Añadir un precio de almacenamiento",
+    "storageRatesHelp": "Solo un almacenamiento bajo una política de almacenamiento de vDC se mide aparte y puede tener su propio precio. El resto del disco toma el precio por defecto.",
+    "vdcRates": "Precios de un vDC",
+    "addVdcRate": "Añadir un precio de vDC",
+    "vdcRatesHelp": "Un precio negociado para un vDC: un campo vacío mantiene el precio por defecto. Un disco valorado por almacenamiento mantiene el precio de su almacenamiento."
   },
   "hostDrain": {
     "titleSelection": "Migrar la selección ({count})",
@@ -14270,7 +14493,18 @@
       "applyingInline": "aplicación en curso: {list}",
       "applyingNoCount": "Aplicando los cambios",
       "clusterAdded": "se añadirá el clúster {name}",
-      "clustersAdded": "{count, plural, one {se añadirá # clúster} other {se añadirán # clústeres}}"
+      "clustersAdded": "{count, plural, one {se añadirá # clúster} other {se añadirán # clústeres}}",
+      "rules": {
+        "added": "{count, plural, one {# regla de asignación añadida} other {# reglas de asignación añadidas}}",
+        "changed": "{count, plural, one {# regla de asignación modificada} other {# reglas de asignación modificadas}}",
+        "removed": "{count, plural, one {# regla de asignación eliminada} other {# reglas de asignación eliminadas}}",
+        "moved": "{count, plural, one {# regla de asignación movida} other {# reglas de asignación movidas}}"
+      },
+      "groups": {
+        "added": "{count, plural, one {# grupo añadido} other {# grupos añadidos}}",
+        "changed": "{count, plural, one {# grupo modificado} other {# grupos modificados}}",
+        "removed": "{count, plural, one {# grupo eliminado} other {# grupos eliminados}}"
+      }
     },
     "firstRun": {
       "title": "Configurar la microsegmentación",
@@ -14409,7 +14643,13 @@
             "enforce": "Solo los flujos de la política salen de la zona"
           }
         },
-        "gatewayTip": "Puerta de enlace {ip}"
+        "gatewayTip": "Puerta de enlace {ip}",
+        "memberByRule": "Por regla",
+        "memberByRuleN": "Por la regla {position}",
+        "memberByRuleHint": "Colocado en esta zona por una regla de asignación.",
+        "memberExcluded": "Excluido de las reglas",
+        "memberExcludedHint": "En cola: el invitado sale de las reglas de asignación en la próxima aplicación.",
+        "excludeMember": "Excluir de las reglas"
       },
       "flow": {
         "learned": "Aprendido",
@@ -14501,6 +14741,10 @@
         "dstKind": "Tipo de destino",
         "kindZone": "Zona",
         "kindCidr": "CIDR",
+        "kindGroup": "Grupo",
+        "srcGroup": "Grupo de origen",
+        "dstGroup": "Grupo de destino",
+        "noGroups": "Aún no hay ningún grupo: cree uno en la sección Grupos",
         "srcZone": "Zona de origen",
         "dstZone": "Zona de destino",
         "srcCidr": "CIDR de origen",
@@ -14525,6 +14769,7 @@
         "cidrInvalid": "CIDR no válido, por ejemplo 10.0.0.0/24",
         "cidrHostBits": "CIDR no válido: los bits de host están activos, use {masked}",
         "cidrBoth": "Un flujo no puede tener un CIDR en ambos lados.",
+        "groupInvalid": "Este grupo ya no existe, elija otro",
         "protoInvalid": "Protocolo no válido",
         "portInvalid": "Puerto no válido. Use 80, 80,443 u 8000:8100 (de 1 a 65535).",
         "portNotAllowed": "No se permite un puerto con este protocolo.",
@@ -14536,6 +14781,7 @@
         "exceptionTitle": "¿Eliminar esta excepción?",
         "zoneBody": "La zona se quita del borrador. Nada cambia en Proxmox hasta que aplique.",
         "zoneBodyExceptions": "La zona y {count, plural, one {su excepción} other {sus # excepciones}} se quitan del borrador. Nada cambia en Proxmox hasta que aplique.",
+        "zoneBodyRules": "{count, plural, one {Su regla de asignación se quita} other {Sus # reglas de asignación se quitan}} con ella.",
         "flowBody": "El flujo se quita del borrador. Nada cambia en Proxmox hasta que aplique.",
         "exceptionBody": "La excepción se quita del borrador. Nada cambia en Proxmox hasta que aplique.",
         "confirm": "Eliminar"
@@ -14603,7 +14849,13 @@
         "partialSome": "Guardado solo en una parte de los clústeres; los demás no se guardaron: {error}",
         "willRemove": "Se retirará",
         "willRemoveHint": "Desmarcado: se saca de esta zona en la próxima aplicación. Márquelo de nuevo para conservarlo.",
-        "confirmChanges": "Guardar: {add, number} por asignar, {remove, number} por retirar"
+        "confirmChanges": "Guardar: {add, number} por asignar, {remove, number} por retirar",
+        "byRule": "Por regla",
+        "byRuleHint": "Colocado en esta zona por una regla de asignación. Desmarcarlo lo excluye de las reglas.",
+        "pendingExclusion": "Excluido de las reglas",
+        "exclusionHint": "En cola: el invitado sale de las reglas en la próxima aplicación. Selecciónelo de nuevo para mantenerlo bajo las reglas.",
+        "willExclude": "Se excluirá de las reglas",
+        "willExcludeHint": "Desmarcado: excluido de las reglas de asignación en la próxima aplicación. Márquelo de nuevo para mantenerlo."
       },
       "preflightButton": "Comprobaciones previas",
       "state": {
@@ -14638,9 +14890,9 @@
         "stateColumn": "Estado",
         "actions": "Acciones",
         "outside": "Fuera de las zonas",
+        "groups": "Grupos",
         "addFlowInto": "Nuevo flujo hacia {zone}",
         "addFlowShort": "Flujo",
-        "filter": "Filtrar por zona o servicio",
         "noMatch": "Ningún flujo coincide con el filtro.",
         "groupCount": "{count, plural, one {# flujo} other {# flujos}}",
         "state": {
@@ -14729,7 +14981,19 @@
       "guestsUnread": "No se pudieron leer los invitados de {clusters}: no aparecen en la lista.",
       "guestsUnreadSome": "No se pudieron leer los invitados de algunos clústeres: no aparecen en la lista.",
       "guestsUncounted": "No se pudieron leer los invitados de {clusters}: no se cuentan.",
-      "guestsUncountedSome": "No se pudieron leer los invitados de algunos clústeres: no se cuentan."
+      "guestsUncountedSome": "No se pudieron leer los invitados de algunos clústeres: no se cuentan.",
+      "sections": {
+        "label": "Secciones de la política",
+        "zones": "Zonas",
+        "rules": "Reglas de asignación",
+        "groups": "Grupos",
+        "flows": "Flujos",
+        "changed": "Cambios aún no aplicados",
+        "search": "Buscar",
+        "searchLabel": "Buscar en zonas, reglas, grupos y flujos",
+        "clearSearch": "Borrar la búsqueda"
+      },
+      "zonesNoMatch": "Ninguna zona coincide con la búsqueda."
     },
     "plan": {
       "title": "Plan de microsegmentación",
@@ -14809,7 +15073,8 @@
       },
       "firewallOffBlock": "No se puede aplicar: el cortafuegos del clúster está desactivado en {names}.",
       "firewallOffRefused": "No se aplicó nada: el cortafuegos del clúster está desactivado en {names}, allí no se filtraría nada. Actívelo en Proxmox y vuelva a planificar.",
-      "firewallOffRefusedAny": "No se aplicó nada: el cortafuegos de un clúster de la política está desactivado, allí no se filtraría nada. Actívelo en Proxmox y vuelva a planificar."
+      "firewallOffRefusedAny": "No se aplicó nada: el cortafuegos de un clúster de la política está desactivado, allí no se filtraría nada. Actívelo en Proxmox y vuelva a planificar.",
+      "deferred": "{count, plural, one {# invitado espera su tipo de SO o sus direcciones y se colocará en la próxima pasada: {names}} other {# invitados esperan su tipo de SO o sus direcciones y se colocarán en la próxima pasada: {names}}}"
     },
     "drifts": {
       "asOf": "Al último ciclo completo, {time}",
@@ -14967,6 +15232,10 @@
         "unzoned_same_network": {
           "title": "Máquina fuera de toda zona en una red filtrada",
           "detail": "{name} no está en ninguna zona y comparte {networks} con {zones}: no está filtrada."
+        },
+        "self_rule_skipped": {
+          "title": "La máquina de ProxCenter coincide con una regla de asignación",
+          "detail": "{name} es la máquina de ProxCenter y coincide con una regla de asignación: no se coloca en ninguna zona."
         }
       },
       "chip": {
@@ -14995,7 +15264,8 @@
         "ipfilter_no_address": "Sin dirección que filtrar",
         "ipfilter_address_held": "Dirección retenida",
         "ipfilter_manual": "Lista a mano",
-        "unzoned_same_network": "Vecina sin filtrar"
+        "unzoned_same_network": "Vecina sin filtrar",
+        "self_rule_skipped": "Máquina de ProxCenter"
       },
       "zoneFilter": "Solo zona {name}",
       "zoneFilterClear": "Mostrar todas las zonas",
@@ -15025,7 +15295,8 @@
         "ipfilter_no_address": "Miembros no filtrados por falta de dirección ({count, number})",
         "ipfilter_address_held": "Direcciones retenidas por el filtro IP ({count, number})",
         "ipfilter_manual": "Listas del filtro IP hechas a mano ({count, number})",
-        "unzoned_same_network": "Máquinas fuera de toda zona en la red de una zona en bloqueo ({count, number})"
+        "unzoned_same_network": "Máquinas fuera de toda zona en la red de una zona en bloqueo ({count, number})",
+        "self_rule_skipped": "Máquina de ProxCenter que coincide con una regla de asignación ({count, number})"
       },
       "noneZone": "ninguna",
       "select": "Seleccionar {name}",
@@ -15057,7 +15328,8 @@
         "refused": "Un nodo con su propio cortafuegos activo no deja entrar la interfaz web (8006) ni SSH (22), por lo que el cortafuegos del clúster sigue apagado. Permítalos en el cortafuegos de ese nodo, o apáguelo, y vuelva a intentarlo.",
         "refusedTraffic": "Sigue apagado: los cortafuegos de los nodos cortarían el tráfico entre los nodos."
       },
-      "fixAllow": "Permitir esta dirección"
+      "fixAllow": "Permitir esta dirección",
+      "fixRules": "Abrir las reglas de asignación"
     },
     "observation": {
       "sampling": "Por defecto Proxmox registra como máximo una línea por segundo y por cadena, por lo que los flujos muy activos pueden contarse de menos.",
@@ -15334,7 +15606,9 @@
         "newIncoming": "Nuevo flujo entrante",
         "newOutgoing": "Nuevo flujo saliente",
         "egressBlock": "Bloquear la salida",
-        "egressReopen": "Reabrir la salida"
+        "egressReopen": "Reabrir la salida",
+        "excludeMember": "Excluir de las reglas",
+        "keepInRules": "Mantener bajo las reglas"
       },
       "edgePanel": {
         "detailsTitle": "Detalles del flujo",
@@ -15346,6 +15620,7 @@
       },
       "partial": "Parcial: solo se dibujan los primeros {count, number} flujos pendientes.",
       "hiddenClusters": "{count, plural, one {Los invitados de # clúster fuera de su ámbito no se muestran.} other {Los invitados de # clústeres fuera de su ámbito no se muestran.}}",
+      "hiddenGroupFlows": "{count, plural, one {# flujo de grupo no representado} other {# flujos de grupo no representados}}",
       "filters": {
         "title": "Flujos:"
       },
@@ -15717,6 +15992,9 @@
         "notify_paused": "Motor en pausa",
         "notify_unprotected": "Invitados sin proteger",
         "notify_blocked": "Flujos bloqueados",
+        "notify_zone_entered": "Entrada automática en una zona que bloquea",
+        "notify_zone_left": "Salida de zona sin clic",
+        "notify_group_joined": "Entrada en un grupo que abre un acceso",
         "ip_filter": "Filtro IP en los miembros de las zonas"
       },
       "hints": {
@@ -16323,6 +16601,192 @@
         "unzoned": "{count, plural, one {# máquina fuera de toda zona comparte la red de una zona en bloqueo: no está filtrada.} other {# máquinas fuera de toda zona comparten la red de una zona en bloqueo: no están filtradas.}}",
         "seeDrifts": "Ver las desviaciones"
       }
+    },
+    "rules": {
+      "title": "Reglas de asignación",
+      "add": "Añadir una regla",
+      "empty": "Aún no hay ninguna regla de asignación.",
+      "count": "{count, plural, one {# invitado} other {# invitados}}",
+      "countHint": "Invitados que esta regla coloca en su zona, según la última aplicación",
+      "countUnknown": "Los invitados se cuentan cuando el orquestador ha leído el inventario",
+      "ruleLabel": "Regla {position}",
+      "moveUp": "Subir la regla",
+      "moveDown": "Bajar la regla",
+      "edit": "Editar la regla",
+      "delete": "Eliminar la regla",
+      "showDetails": "Mostrar los detalles de la regla {position}",
+      "hideDetails": "Ocultar los detalles de la regla {position}",
+      "detailZone": "Zona",
+      "detailPosition": "Posición",
+      "detailComment": "Comentario",
+      "detailCriteria": "Criterios",
+      "noComment": "Sin comentario",
+      "deletedZone": "Zona eliminada",
+      "moveFailed": "No se pudo mover la regla.",
+      "deleteDialog": {
+        "title": "¿Eliminar la regla {position}?",
+        "body": "Los invitados que coloca en la zona vuelven a su etiqueta de zona, o a ninguna zona, en la próxima aplicación.",
+        "confirm": "Eliminar"
+      },
+      "dialog": {
+        "titleNew": "Nueva regla de asignación",
+        "titleEdit": "Editar la regla de asignación",
+        "zone": "Zona",
+        "criteria": "Criterios",
+        "comment": "Comentario",
+        "commentPlaceholder": "Opcional",
+        "save": "Guardar",
+        "close": "Cerrar",
+        "noZones": "Cree primero una zona."
+      },
+      "preview": {
+        "loading": "Calculando la vista previa...",
+        "result": "{matches, plural, one {# invitado coincide} other {# invitados coinciden}}, {moves, plural, one {# cambia de zona} other {# cambian de zona}}",
+        "deferred": "{count, plural, one {# invitado aún no se puede evaluar (dirección u OS desconocidos)} other {# invitados aún no se pueden evaluar (dirección u OS desconocidos)}}",
+        "selfUnknown": "Las direcciones propias de ProxCenter son desconocidas: compruebe que ninguna regla coincide con la VM de ProxCenter",
+        "notComputed": "La vista previa estará disponible cuando el orquestador haya leído el inventario.",
+        "failed": "No se pudo calcular la vista previa.",
+        "incomplete": "Complete los criterios para ver la vista previa.",
+        "warning": "{count, number} invitados entran en la zona {zone}, que está en bloqueo: su tráfico se filtra desde la próxima aplicación.",
+        "partial": "{answered} de {total} clústeres respondieron, las cifras son parciales",
+        "from": "desde {zone}",
+        "fromNone": "sin zona antes",
+        "to": "hacia {zone}",
+        "toNone": "a ninguna zona",
+        "leaving": "{count, plural, one {# invitado sale de la zona} other {# invitados salen de la zona}}",
+        "none": "Ningún invitado coincide con estos criterios."
+      },
+      "editor": {
+        "addCriterion": "Añadir un criterio",
+        "removeCriterion": "Quitar el criterio {n}",
+        "field": "Campo del criterio {n}",
+        "op": "Operador del criterio {n}",
+        "value": "Valor del criterio {n}",
+        "valuePlaceholder": "Valor"
+      },
+      "field": {
+        "name": "Nombre",
+        "tag": "Etiqueta",
+        "pool": "Pool",
+        "node": "Nodo",
+        "type": "Tipo",
+        "os": "SO"
+      },
+      "op": {
+        "equals": "es igual a",
+        "starts_with": "empieza por",
+        "contains": "contiene",
+        "regex": "coincide con (regex)"
+      },
+      "osFamily": {
+        "windows": "Windows",
+        "linux": "Linux",
+        "other": "Otro"
+      },
+      "typeValue": {
+        "qemu": "Máquina virtual",
+        "lxc": "Contenedor"
+      },
+      "summary": {
+        "criterion": "{field} {op} {value}",
+        "and": "y",
+        "field": {
+          "name": "nombre",
+          "tag": "etiqueta",
+          "pool": "pool",
+          "node": "nodo",
+          "type": "tipo",
+          "os": "SO"
+        },
+        "op": {
+          "equals": "=",
+          "starts_with": "empieza por",
+          "contains": "contiene",
+          "regex": "coincide con"
+        }
+      },
+      "errors": {
+        "valueRequired": "Introduzca un valor.",
+        "valueTooLong": "Como máximo 128 caracteres.",
+        "regexInvalid": "Esta expresión regular no es válida.",
+        "tagPrefix": "Una etiqueta que empieza por {prefix} está reservada a las zonas.",
+        "tooMany": "Como máximo 8 criterios.",
+        "none": "Añada al menos un criterio."
+      },
+      "noMatch": "Ninguna regla coincide con la búsqueda."
+    },
+    "groups": {
+      "title": "Grupos",
+      "add": "Añadir un grupo",
+      "empty": "Aún no hay ningún grupo.",
+      "count": "{count, plural, one {# miembro} other {# miembros}}",
+      "countHint": "Invitados del grupo situados en una zona activa, según la última aplicación",
+      "countUnknown": "Los miembros se cuentan cuando el orquestador ha leído el inventario",
+      "rowLabel": "Grupo {name}",
+      "edit": "Editar el grupo",
+      "delete": "Eliminar el grupo",
+      "showDetails": "Mostrar el detalle del grupo {name}",
+      "hideDetails": "Ocultar el detalle del grupo {name}",
+      "detailName": "Nombre",
+      "detailLabel": "Etiqueta",
+      "detailRules": "Reglas",
+      "detailGuests": "Invitados",
+      "noLabel": "Sin etiqueta",
+      "noRules": "Ninguna regla",
+      "noGuests": "Ningún invitado elegido",
+      "or": "o",
+      "guestsCount": "{count, plural, one {# invitado elegido} other {# invitados elegidos}}",
+      "deleteDialog": {
+        "title": "¿Eliminar el grupo {name}?",
+        "body": "El grupo desaparece de Proxmox en la próxima aplicación. Un flujo que lo nombre debe retirarse antes.",
+        "confirm": "Eliminar",
+        "inUse": "Este grupo lo usan {count, plural, one {# flujo} other {# flujos}}. Retire primero el flujo."
+      },
+      "dialog": {
+        "titleNew": "Nuevo grupo",
+        "titleEdit": "Editar el grupo",
+        "name": "Nombre",
+        "nameTip": "De 1 a 14 caracteres: una letra minúscula, luego minúsculas, dígitos o guiones. No se puede cambiar después.",
+        "nameInvalid": "Minúsculas, dígitos y guiones, empezando por una letra, 14 caracteres como máximo.",
+        "nameTaken": "Ya hay un grupo con este nombre.",
+        "label": "Etiqueta",
+        "labelPlaceholder": "Opcional",
+        "color": "Color del grupo",
+        "rule": "Regla {n}",
+        "ruleTip": "Un invitado está en el grupo si cumple al menos una regla. Todos los criterios de una regla deben cumplirse.",
+        "removeRule": "Quitar la regla {n}",
+        "addRule": "Añadir una regla",
+        "rules": "Reglas",
+        "guests": "Invitados",
+        "guestsTip": "Invitados añadidos a mano, digan lo que digan las reglas.",
+        "guestsPlaceholder": "Elegir invitados",
+        "guestsLoading": "Cargando los invitados...",
+        "guestsFailed": "No se pudieron leer los invitados.",
+        "guestsNone": "Ningún invitado",
+        "guestsMore": "+{count} más",
+        "needOne": "Añada al menos una regla o un invitado.",
+        "tooManyRules": "Como máximo {max} reglas.",
+        "tooManyGuests": "Como máximo {max} invitados elegidos.",
+        "save": "Guardar",
+        "close": "Cerrar"
+      },
+      "preview": {
+        "incomplete": "Complete las reglas para ver la vista previa.",
+        "loading": "Calculando la vista previa...",
+        "failed": "No se pudo calcular la vista previa.",
+        "notComputed": "La vista previa está disponible cuando el orquestador ha leído el inventario.",
+        "members": "{count, plural, one {# miembro} other {# miembros}}",
+        "noMembers": "Todavía ningún invitado es miembro.",
+        "outside": "{count, plural, one {# invitado coincide, fuera de toda zona activa} other {# invitados coinciden, fuera de toda zona activa}}",
+        "noOutside": "Todos los invitados que coinciden están en una zona activa.",
+        "outsideHint": "Estos invitados se unen al grupo cuando se sitúan en una zona en observación o bloqueo.",
+        "more": "{count, plural, one {# invitado más} other {# invitados más}}",
+        "unknown": "{count, plural, one {# invitado coincide, su clúster aún no se ha leído} other {# invitados coinciden, su clúster aún no se ha leído}}",
+        "partial": "{answered} de {total} clústeres respondieron, las cifras son parciales"
+      },
+      "flowsCount": "{count, plural, one {# flujo} other {# flujos}}",
+      "showFlows": "Ver los flujos de {name}",
+      "noMatch": "Ningún grupo coincide con la búsqueda."
     }
   },
   "bulkPower": {

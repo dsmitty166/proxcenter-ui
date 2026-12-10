@@ -9,10 +9,10 @@ import { drainCluster, DrainTargetDenied, restrictDrainTargets } from "@/lib/hos
 import { checkScopePermission, parseDrainScope, scopeError, scopeNode, scopeNodes } from "@/lib/hostDrain/scope"
 import { isConnectionNotFoundError } from "@/lib/connections/getConnection"
 import { forkOrchestratorFetch as fetch } from "@/fork/orchestrator/fetch" // FORK: see FORK.md
+import { ORCHESTRATOR_URL } from "@/lib/orchestrator/url"
 
 export const runtime = "nodejs"
 
-const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || "http://localhost:8080"
 
 // POST /api/v1/orchestrator/host-drains/plan  { connection_id, node, config }
 // Dry run: the guests of the node, where each one would go and which ones the
