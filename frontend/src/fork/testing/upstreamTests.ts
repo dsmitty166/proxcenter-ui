@@ -18,4 +18,5 @@ export const UPSTREAM_TESTS_OF_HOOKED_FILES = [
   'src/app/api/v1/connections/*/nodes/*/maintenance/route.test.ts',
   'src/app/api/v1/connections/*/nodes/*/upgrade/route.test.ts',
   'src/app/api/v1/connections/*/nodes/*/upgrade/reboot/route.test.ts',
+  'src/lib/orchestrator/url.test.ts',
 ]

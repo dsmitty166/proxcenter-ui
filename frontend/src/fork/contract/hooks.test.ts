@@ -165,6 +165,11 @@ export const HOOKS: Array<{ file: string; must: RegExp[]; why: string; coveredBy
     why: "the tree's QDevice row opens its cluster's Cluster tab",
     coveredBy: "src/fork/qdevice/ui.test.tsx",
   },
+  {
+    file: "lib/orchestrator/url.ts",
+    must: [/const NO_ORCHESTRATOR = 'http:\/\/127\.0\.0\.1:2' \/\/ FORK: see FORK\.md/],
+    why: "without an orchestrator, SSH commands fall back to ssh2 and host drains run in-process (fetch blocks port 1 itself)",
+  },
 ]
 
 describe("fork hooks are in place", () => {
