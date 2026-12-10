@@ -28,6 +28,7 @@ export const SUPPORTED_FORK_FEATURES = [
   "ai_actions",
   "green_metrics",
   "task_center",
+  "showback",
   // Accepted but never in the compose default: upstream sells it as a
   // separate add-on. Switch it on explicitly (see FORK.md).
   "api_access",
